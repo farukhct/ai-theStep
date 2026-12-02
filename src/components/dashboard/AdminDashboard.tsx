@@ -105,6 +105,7 @@ import {
 import { UserManagementView } from './security/UserManagementView';
 import { RolePermissionView } from './security/RolePermissionView';
 import { SecurityOperationsView } from './security/SecurityOperationsView';
+import { AdminPasswordCenterView } from './security/AdminPasswordCenterView';
 import { DatabaseBackupRestoreView } from './DatabaseBackupRestoreView';
 import { PersonalSecurityPanel } from '../auth/PersonalSecurityPanel';
 import { Product, Order, OrderStatus } from '../../types';
@@ -158,6 +159,7 @@ export type AdminTab =
   | 'login-history'
   | 'security-events'
   | 'security-settings'
+  | 'admin-password'
   | 'database-backup';
 
 interface AdminDashboardProps {
@@ -568,6 +570,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     'login-history': 'Login History & Risk Monitor',
     'security-events': 'Security Events & Alerts',
     'security-settings': 'Security Settings & Policies',
+    'admin-password': 'Admin Password & Reset',
     'database-backup': 'Database Backup & Restore'
   };
 
@@ -1233,7 +1236,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               'security.view',
               'security.login_history.view',
               'security.audit_logs.view',
-              'security.settings.manage'
+              'security.settings.manage',
+              'profile.password.change',
+              'users.update'
             ]) && (
               <div>
                 {!compact && (
@@ -1415,6 +1420,24 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <span className="flex items-center gap-3 min-w-0">
                         <Settings className="w-4 h-4 shrink-0" />
                         {!compact && <span className="truncate">Security Settings</span>}
+                      </span>
+                    </button>
+                  )}
+
+                  {hasAnyPermission(['profile.password.change', 'users.update', 'security.view']) && (
+                    <button
+                      type="button"
+                      onClick={() => selectTab('admin-password')}
+                      className={`w-full flex items-center ${compact ? 'justify-center px-2' : 'justify-between px-3'} py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                        activeTab === 'admin-password'
+                          ? 'bg-[#ECF3FF] text-[#465FFF] dark:bg-[#465FFF]/15 dark:text-[#7592FF]'
+                          : 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5'
+                      }`}
+                      title="Admin Password & Reset"
+                    >
+                      <span className="flex items-center gap-3 min-w-0">
+                        <KeyRound className="w-4 h-4 shrink-0" />
+                        {!compact && <span className="truncate">Admin Password &amp; Reset</span>}
                       </span>
                     </button>
                   )}
@@ -1828,6 +1851,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         type="button"
                         onClick={() => {
                           setIsUserDropdownOpen(false);
+                          selectTab('admin-password');
+                        }}
+                        className="w-full text-left px-3 py-2 rounded-lg text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800 cursor-pointer"
+                      >
+                        Admin Password &amp; Reset
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsUserDropdownOpen(false);
                           selectTab('billing');
                         }}
                         className="w-full text-left px-3 py-2 rounded-lg text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800 cursor-pointer"
@@ -2122,6 +2155,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               {activeTab === 'login-history' && <SecurityOperationsView section="login-history" />}
               {activeTab === 'security-events' && <SecurityOperationsView section="security-events" />}
               {activeTab === 'security-settings' && <SecurityOperationsView section="security-settings" />}
+              {activeTab === 'admin-password' && <AdminPasswordCenterView />}
 
               {/* VIEW 1: TAILADMIN ECOMMERCE OVERVIEW */}
               {activeTab === 'analytics' && (

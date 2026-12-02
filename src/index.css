@@ -141,6 +141,9 @@
     border-radius: 0 !important;
     box-shadow: none !important;
     overflow: visible !important;
+    transform: none !important;
+    animation: none !important;
+    transition: none !important;
   }
 
   #printable-invoice {
@@ -149,7 +152,12 @@
     color: #171717 !important;
   }
 
-  .no-print {
+  #printable-invoice thead {
+    display: table-header-group;
+  }
+
+  .no-print,
+  .invoice-hidden-print-frame {
     display: none !important;
   }
 

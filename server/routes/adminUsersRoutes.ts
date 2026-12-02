@@ -8,7 +8,7 @@ import {
   validateCsrfToken,
   type AuthContextRequest
 } from '../middleware/authMiddleware.ts';
-import { generateOpaqueToken, hashPassword, validatePasswordPolicy } from '../security/crypto.ts';
+import { generateOpaqueToken, hashPassword, validatePasswordPolicy, verifyPassword } from '../security/crypto.ts';
 import { isPrivilegedRoleSlug } from '../authorization/rbac.ts';
 
 function escapeCsvCell(val: unknown): string {
@@ -682,6 +682,82 @@ export function createAdminUsersRoutes(
       message: `Secure reset workflow initiated for ${target.email}.`,
       resetLink: `/reset-password?token=${rawToken}&portal=${isPrivileged ? 'admin' : 'customer'}`,
       ...(options.exposeDebugTokens !== false ? { resetToken: rawToken } : {})
+    });
+  });
+
+  router.post('/:id/set-password', validateCsrfToken, mw.requirePermission('users.update'), (req: AuthContextRequest, res) => {
+    const target = store.findUserById(req.params.id);
+    if (!target) {
+      res.status(404).json({ error: 'USER_NOT_FOUND', message: 'User not found.' });
+      return;
+    }
+    if (target.id === req.authUser!.id) {
+      res.status(400).json({
+        error: 'SELF_PASSWORD_USE_PROFILE',
+        message: 'Use Change Own Password or Password Reset Token to update your own password.'
+      });
+      return;
+    }
+
+    const guard = canModifyTargetUser(req.authUser!.id, target.id);
+    if (!guard.ok) {
+      res.status(403).json({ error: 'FORBIDDEN_HIERARCHY', message: guard.message });
+      return;
+    }
+
+    const newPassword = String(req.body?.newPassword || '');
+    const settings = store.getSettings();
+    const isPrivileged = store.isUserPrivilegedPortalMember(target.id);
+    const pwCheck = validatePasswordPolicy(newPassword, {
+      minLength: isPrivileged ? settings.adminMinPasswordLength : settings.minPasswordLength,
+      isPrivileged,
+      personalTerms: [target.fullName, target.username, target.email.split('@')[0]]
+    });
+    if (!pwCheck.valid) {
+      res.status(400).json({ error: 'WEAK_PASSWORD', message: pwCheck.errors[0], details: pwCheck });
+      return;
+    }
+
+    const history = store.getPasswordHistory(target.id).slice(0, settings.passwordHistoryLimit);
+    if (history.some((h) => verifyPassword(newPassword, h.passwordHash))) {
+      res.status(400).json({
+        error: 'PASSWORD_REUSE_FORBIDDEN',
+        message: `Cannot reuse any of the account's last ${settings.passwordHistoryLimit} passwords.`
+      });
+      return;
+    }
+
+    store.recordPasswordChange(target.id, hashPassword(newPassword));
+    store.updateUser(target.id, {
+      failedLoginAttempts: 0,
+      lockedUntil: null,
+      status: target.status === 'locked' ? 'active' : target.status
+    });
+    const revokedSessions = store.revokeAllUserSessions(
+      target.id,
+      `Password directly updated by administrator ${req.authUser!.username}`
+    );
+    store.createNotification(
+      target.id,
+      'Password Updated by Administrator',
+      'An administrator updated your account password and revoked active sessions.',
+      'security'
+    );
+    store.recordAuditLog({
+      userId: req.authUser!.id,
+      action: 'ADMIN_PASSWORD_UPDATED_BY_ADMIN',
+      module: 'UserManagement',
+      targetRecordId: target.id,
+      ipAddress: getClientIp(req),
+      userAgent: getUserAgent(req),
+      result: 'success',
+      additionalContext: `Updated password for ${target.email}; revoked ${revokedSessions} session(s)`
+    });
+
+    res.json({
+      success: true,
+      revokedSessions,
+      message: `New password applied for ${target.email}. ${revokedSessions} active session(s) revoked.`
     });
   });
 

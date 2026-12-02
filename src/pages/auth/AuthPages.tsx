@@ -504,6 +504,20 @@ export const ForgotPasswordPage: React.FC<{ isAdminPortal?: boolean }> = ({ isAd
           >
             {busy ? 'Sending...' : 'Send Reset Instructions'}
           </button>
+          <div className="pt-2 border-t border-gray-100 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <Link
+              to={isAdminPortal ? '/reset-password?portal=admin' : '/reset-password'}
+              className="font-semibold text-[#465FFF] hover:underline"
+            >
+              Already have a reset token? Enter it here
+            </Link>
+            <Link
+              to={isAdminPortal ? '/admin/login' : '/login'}
+              className="font-semibold text-gray-600 hover:underline"
+            >
+              Back to Sign In
+            </Link>
+          </div>
         </form>
       )}
     </AuthShell>
@@ -865,11 +879,44 @@ export const AdminLoginPage: React.FC = () => {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
+  // First-run initial owner password setup state
+  const [needsInitialSetup, setNeedsInitialSetup] = useState(false);
+  const [showInitialSetupForm, setShowInitialSetupForm] = useState(false);
+  const [bootstrapAdminEmail, setBootstrapAdminEmail] = useState('');
+  const [minBootstrapPwLen, setMinBootstrapPwLen] = useState(12);
+  const [setupPassword, setSetupPassword] = useState('');
+  const [setupConfirmPassword, setSetupConfirmPassword] = useState('');
+  const [showSetupPw, setShowSetupPw] = useState(false);
+  const [setupBusy, setSetupBusy] = useState(false);
+
   useEffect(() => {
     if (currentUser && isManager && isAdminSession) {
       navigate('/admin/dashboard', { replace: true });
     }
   }, [currentUser, isManager, isAdminSession, navigate]);
+
+  useEffect(() => {
+    let cancelled = false;
+    apiRequest<{
+      needsInitialPasswordSetup: boolean;
+      adminEmail: string | null;
+      minPasswordLength: number;
+    }>('/api/admin/auth/bootstrap-status', { skipRefresh: true })
+      .then((res) => {
+        if (cancelled) return;
+        setNeedsInitialSetup(Boolean(res.needsInitialPasswordSetup));
+        if (res.adminEmail) {
+          setBootstrapAdminEmail(res.adminEmail);
+        }
+        if (res.minPasswordLength) {
+          setMinBootstrapPwLen(res.minPasswordLength);
+        }
+      })
+      .catch(() => null);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -887,6 +934,45 @@ export const AdminLoginPage: React.FC = () => {
       setError(err.message || 'Administrator authentication failed.');
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleInitialPasswordSetup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    if (setupPassword !== setupConfirmPassword) {
+      setError('Passwords do not match.');
+      return;
+    }
+    if (setupPassword.length < minBootstrapPwLen) {
+      setError(`Admin password must be at least ${minBootstrapPwLen} characters long.`);
+      return;
+    }
+
+    setSetupBusy(true);
+    try {
+      const res = await apiRequest<{ success: boolean; email: string; message: string }>(
+        '/api/admin/auth/setup-initial-password',
+        {
+          method: 'POST',
+          body: { newPassword: setupPassword }
+        }
+      );
+      setNeedsInitialSetup(false);
+      setShowInitialSetupForm(false);
+      setIdentifier(res.email || bootstrapAdminEmail);
+      setPassword('');
+      setSetupPassword('');
+      setSetupConfirmPassword('');
+      addToast(
+        'Admin Password Configured',
+        res.message || 'Initial administrator password saved. You can sign in now.',
+        'success'
+      );
+    } catch (err: any) {
+      setError(err?.message || 'Unable to set initial administrator password.');
+    } finally {
+      setSetupBusy(false);
     }
   };
 
@@ -920,81 +1006,173 @@ export const AdminLoginPage: React.FC = () => {
         </div>
       )}
 
-      <div className="space-y-4 text-xs">
-        <button
-          type="button"
-          onClick={handleGoogleOwner}
-          className="w-full py-2.5 rounded-lg bg-[#292933] hover:bg-[#1b1b28] text-white font-bold flex items-center justify-center gap-2 cursor-pointer"
-        >
-          <Lock className="w-4 h-4 text-[#ff4300]" />
-          <span>Sign In with Verified Owner Google Account</span>
-        </button>
-
-        <div className="relative flex items-center">
-          <div className="flex-1 border-t border-gray-200" />
-          <span className="px-3 text-[11px] text-gray-400">or administrator credentials</span>
-          <div className="flex-1 border-t border-gray-200" />
+      {needsInitialSetup && (
+        <div className="mb-4 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs space-y-2">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <p className="font-bold text-amber-900">First-Run Admin Password Setup</p>
+              <p className="text-amber-800 mt-0.5">
+                No password has been set yet for <span className="font-semibold">{bootstrapAdminEmail}</span>.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setError('');
+                setShowInitialSetupForm((v) => !v);
+              }}
+              className="px-2.5 py-1.5 rounded-lg bg-[#292933] hover:bg-[#1b1b28] text-white font-semibold shrink-0 cursor-pointer"
+            >
+              {showInitialSetupForm ? 'Back to Sign In' : 'Set Initial Admin Password'}
+            </button>
+          </div>
         </div>
+      )}
 
-        <form onSubmit={handleSubmit} className="space-y-3.5">
+      {showInitialSetupForm && needsInitialSetup ? (
+        <form onSubmit={handleInitialPasswordSetup} className="space-y-3.5 text-xs">
           <div>
-            <label className="block font-semibold text-gray-800 mb-1">Email Address or Username</label>
+            <label className="block font-semibold text-gray-800 mb-1">Owner Administrator Email</label>
             <input
-              type="text"
-              value={identifier}
-              onChange={(e) => setIdentifier(e.target.value)}
-              placeholder="admin@thesteps.com.bd"
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-[#465FFF]"
-              required
+              type="email"
+              value={bootstrapAdminEmail}
+              readOnly
+              className="w-full px-3 py-2 border border-gray-200 bg-gray-100 text-gray-700 rounded-lg font-mono"
             />
           </div>
 
           <div>
             <div className="flex items-center justify-between mb-1">
-              <label className="font-semibold text-gray-800">Password</label>
-              <Link to="/admin/forgot-password" className="text-[#465FFF] hover:underline font-semibold">
-                Forgot password?
-              </Link>
-            </div>
-            <div className="relative">
-              <input
-                type={showPw ? 'text' : 'password'}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter administrator password"
-                className="w-full px-3 py-2 pr-9 border border-gray-300 rounded-lg focus:outline-none focus:border-[#465FFF]"
-                required
-              />
+              <label className="font-semibold text-gray-800">
+                New Admin Password (min {minBootstrapPwLen} chars) *
+              </label>
               <button
                 type="button"
-                onClick={() => setShowPw(!showPw)}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 cursor-pointer"
-                aria-label={showPw ? 'Hide password' : 'Show password'}
+                onClick={() => setShowSetupPw(!showSetupPw)}
+                className="text-[#465FFF] hover:underline font-semibold cursor-pointer"
               >
-                {showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                {showSetupPw ? 'Hide' : 'Show'}
               </button>
             </div>
+            <input
+              type={showSetupPw ? 'text' : 'password'}
+              value={setupPassword}
+              onChange={(e) => setSetupPassword(e.target.value)}
+              minLength={minBootstrapPwLen}
+              placeholder="Upper, lower, number & symbol"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-[#465FFF]"
+              required
+            />
+            <PasswordStrengthMeter password={setupPassword} minLength={minBootstrapPwLen} />
           </div>
 
-          <label className="flex items-center gap-2 text-gray-600 cursor-pointer">
+          <div>
+            <label className="block font-semibold text-gray-800 mb-1">Confirm Admin Password *</label>
             <input
-              type="checkbox"
-              checked={rememberMe}
-              onChange={(e) => setRememberMe(e.target.checked)}
-              className="rounded accent-[#465FFF]"
+              type={showSetupPw ? 'text' : 'password'}
+              value={setupConfirmPassword}
+              onChange={(e) => setSetupConfirmPassword(e.target.value)}
+              minLength={minBootstrapPwLen}
+              placeholder="Re-enter administrator password"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-[#465FFF]"
+              required
             />
-            <span>Remember Me (extended trusted admin session)</span>
-          </label>
+          </div>
 
           <button
             type="submit"
-            disabled={busy}
-            className="w-full py-2.5 rounded-lg bg-[#465FFF] hover:bg-[#3641F5] disabled:opacity-60 text-white font-bold cursor-pointer"
+            disabled={setupBusy}
+            className="w-full py-2.5 rounded-lg bg-[#ff4300] hover:bg-[#d93800] disabled:opacity-60 text-white font-bold cursor-pointer"
           >
-            {busy ? 'Verifying Credentials...' : 'Login to Admin Console'}
+            {setupBusy ? 'Saving Admin Password...' : 'Save Initial Admin Password'}
           </button>
         </form>
-      </div>
+      ) : (
+        <div className="space-y-4 text-xs">
+          <button
+            type="button"
+            onClick={handleGoogleOwner}
+            className="w-full py-2.5 rounded-lg bg-[#292933] hover:bg-[#1b1b28] text-white font-bold flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <Lock className="w-4 h-4 text-[#ff4300]" />
+            <span>Sign In with Verified Owner Google Account</span>
+          </button>
+
+          <div className="relative flex items-center">
+            <div className="flex-1 border-t border-gray-200" />
+            <span className="px-3 text-[11px] text-gray-400">or administrator credentials</span>
+            <div className="flex-1 border-t border-gray-200" />
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-3.5">
+            <div>
+              <label className="block font-semibold text-gray-800 mb-1">Email Address or Username</label>
+              <input
+                type="text"
+                value={identifier}
+                onChange={(e) => setIdentifier(e.target.value)}
+                placeholder="admin@thesteps.com.bd"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-[#465FFF]"
+                required
+              />
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="font-semibold text-gray-800">Password</label>
+                <Link to="/admin/forgot-password" className="text-[#465FFF] hover:underline font-semibold">
+                  Forgot password?
+                </Link>
+              </div>
+              <div className="relative">
+                <input
+                  type={showPw ? 'text' : 'password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter administrator password"
+                  className="w-full px-3 py-2 pr-9 border border-gray-300 rounded-lg focus:outline-none focus:border-[#465FFF]"
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPw(!showPw)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 cursor-pointer"
+                  aria-label={showPw ? 'Hide password' : 'Show password'}
+                >
+                  {showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            <label className="flex items-center gap-2 text-gray-600 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={rememberMe}
+                onChange={(e) => setRememberMe(e.target.checked)}
+                className="rounded accent-[#465FFF]"
+              />
+              <span>Remember Me (extended trusted admin session)</span>
+            </label>
+
+            <button
+              type="submit"
+              disabled={busy}
+              className="w-full py-2.5 rounded-lg bg-[#465FFF] hover:bg-[#3641F5] disabled:opacity-60 text-white font-bold cursor-pointer"
+            >
+              {busy ? 'Verifying Credentials...' : 'Login to Admin Console'}
+            </button>
+          </form>
+
+          <div className="pt-3 border-t border-gray-100 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <Link to="/admin/forgot-password" className="font-semibold text-[#ff4300] hover:underline">
+              Reset Admin Password
+            </Link>
+            <Link to="/reset-password?portal=admin" className="font-semibold text-[#465FFF] hover:underline">
+              Have a Reset Token?
+            </Link>
+          </div>
+        </div>
+      )}
     </AuthShell>
   );
 };

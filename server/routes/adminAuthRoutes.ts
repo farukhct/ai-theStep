@@ -524,6 +524,74 @@ export function createAdminAuthRoutes(
     res.json({ success: true });
   });
 
+  const resolveInitialSetupUser = () => {
+    const envConfigured = Boolean(process.env.SUPERADMIN_BOOTSTRAP_PASSWORD?.trim());
+    if (envConfigured) return null;
+    const configuredEmail = (process.env.SUPERADMIN_BOOTSTRAP_EMAIL || '').trim().toLowerCase();
+    const candidate =
+      (configuredEmail ? store.findUserByIdentifier(configuredEmail) : undefined) ||
+      store.findUserById('usr_superadmin_owner') ||
+      store.findUserByIdentifier('faruk017@gmail.com');
+    if (!candidate || candidate.passwordHash) return null;
+    return candidate;
+  };
+
+  router.get('/bootstrap-status', (_req, res) => {
+    const target = resolveInitialSetupUser();
+    const settings = store.getSettings();
+    res.json({
+      needsInitialPasswordSetup: Boolean(target),
+      adminEmail: target ? target.email : null,
+      minPasswordLength: settings.adminMinPasswordLength
+    });
+  });
+
+  router.post('/setup-initial-password', validateCsrfToken, rateLimitAuth(8, 60_000), (req, res) => {
+    const target = resolveInitialSetupUser();
+    if (!target) {
+      res.status(409).json({
+        error: 'INITIAL_PASSWORD_ALREADY_SET',
+        message: 'Initial administrator password has already been configured.'
+      });
+      return;
+    }
+
+    const newPassword = String(req.body?.newPassword || req.body?.password || '');
+    const settings = store.getSettings();
+    const pwCheck = validatePasswordPolicy(newPassword, {
+      minLength: settings.adminMinPasswordLength,
+      isPrivileged: true,
+      personalTerms: [target.fullName, target.username, target.email.split('@')[0]]
+    });
+    if (!pwCheck.valid) {
+      res.status(400).json({ error: 'WEAK_PASSWORD', message: pwCheck.errors[0], details: pwCheck });
+      return;
+    }
+
+    store.recordPasswordChange(target.id, hashPassword(newPassword));
+    store.updateUser(target.id, {
+      status: 'active',
+      failedLoginAttempts: 0,
+      lockedUntil: null
+    });
+    store.recordAuditLog({
+      userId: target.id,
+      action: 'ADMIN_INITIAL_PASSWORD_CLAIMED',
+      module: 'AdminAuth',
+      targetRecordId: target.id,
+      ipAddress: getClientIp(req),
+      userAgent: getUserAgent(req),
+      result: 'success',
+      additionalContext: 'Initial Super Administrator password configured via first-run setup'
+    });
+
+    res.status(201).json({
+      success: true,
+      email: target.email,
+      message: `Administrator password set for ${target.email}. Please sign in below.`
+    });
+  });
+
   router.get('/me', mw.authenticateAdmin, (req: AuthContextRequest, res) => {
     const user = req.authUser!;
     const roles = req.authRoles!;

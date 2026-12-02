@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { Link } from 'react-router-dom';
 import {
   ShieldCheck,
   KeyRound,
@@ -14,7 +15,9 @@ import {
   LogOut,
   Loader2,
   Eye,
-  EyeOff
+  EyeOff,
+  RotateCcw,
+  Link2
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useNotification } from '../../context/NotificationContext';
@@ -43,6 +46,9 @@ export const PersonalSecurityPanel: React.FC<PersonalSecurityPanelProps> = ({
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
   const [showPasswords, setShowPasswords] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
+  const [requestingResetToken, setRequestingResetToken] = useState(false);
+  const [resetPreviewToken, setResetPreviewToken] = useState('');
+  const [resetRequestMessage, setResetRequestMessage] = useState('');
 
   // TOTP MFA state
   const [enrollData, setEnrollData] = useState<{ secret: string; otpauthUri: string } | null>(null);
@@ -97,6 +103,29 @@ export const PersonalSecurityPanel: React.FC<PersonalSecurityPanelProps> = ({
       addToast('Password Update Failed', err.message || 'Could not update password.', 'error');
     } finally {
       setSavingPassword(false);
+    }
+  };
+
+  const handleRequestResetToken = async () => {
+    if (!currentUser?.email) return;
+    setRequestingResetToken(true);
+    setResetRequestMessage('');
+    setResetPreviewToken('');
+    try {
+      const endpoint = isPrivileged ? '/api/admin/auth/forgot-password' : '/api/auth/forgot-password';
+      const res = await apiRequest<{ message: string; resetTokenPreview?: string }>(endpoint, {
+        method: 'POST',
+        body: { identifier: currentUser.email }
+      });
+      setResetRequestMessage(res.message);
+      if (res.resetTokenPreview) {
+        setResetPreviewToken(res.resetTokenPreview);
+      }
+      addToast('Reset Token Ready', 'Single-use password reset token generated.', 'success');
+    } catch (err: any) {
+      addToast('Reset Failed', err.message || 'Could not generate reset token.', 'error');
+    } finally {
+      setRequestingResetToken(false);
     }
   };
 
@@ -404,82 +433,131 @@ export const PersonalSecurityPanel: React.FC<PersonalSecurityPanelProps> = ({
         </div>
       )}
 
-      {/* SECTION 2: CHANGE PASSWORD */}
+      {/* SECTION 2: CHANGE & RESET PASSWORD */}
       {section === 'password' && (
-        <form
-          onSubmit={handlePasswordSubmit}
-          className="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-5 space-y-4 max-w-xl"
-        >
-          <div>
-            <h4 className="text-sm font-bold text-gray-900 dark:text-white">
-              {currentUser?.hasPassword ? 'Update Account Password' : 'Establish Account Password'}
-            </h4>
-            <p className="text-xs text-gray-500 mt-0.5">
-              Minimum {minPwLen} characters. Updating your password revokes other active sessions.
-            </p>
-          </div>
+        <div className="space-y-4 max-w-xl">
+          <form
+            onSubmit={handlePasswordSubmit}
+            className="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-5 space-y-4"
+          >
+            <div>
+              <h4 className="text-sm font-bold text-gray-900 dark:text-white">
+                {currentUser?.hasPassword ? 'Update Account Password' : 'Establish Account Password'}
+              </h4>
+              <p className="text-xs text-gray-500 mt-0.5">
+                Minimum {minPwLen} characters. Updating your password revokes other active sessions.
+              </p>
+            </div>
 
-          {currentUser?.hasPassword && (
+            {currentUser?.hasPassword && (
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                  Current Password *
+                </label>
+                <div className="relative">
+                  <input
+                    type={showPasswords ? 'text' : 'password'}
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    className="w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-lg text-xs bg-white dark:bg-gray-950"
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPasswords(!showPasswords)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 cursor-pointer"
+                  >
+                    {showPasswords ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+            )}
+
             <div>
               <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                Current Password *
+                New Password *
               </label>
-              <div className="relative">
-                <input
-                  type={showPasswords ? 'text' : 'password'}
-                  value={currentPassword}
-                  onChange={(e) => setCurrentPassword(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-lg text-xs bg-white dark:bg-gray-950"
-                  required
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPasswords(!showPasswords)}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 cursor-pointer"
-                >
-                  {showPasswords ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
+              <input
+                type={showPasswords ? 'text' : 'password'}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                minLength={minPwLen}
+                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-lg text-xs bg-white dark:bg-gray-950"
+                required
+              />
+              <PasswordStrengthMeter password={newPassword} minLength={minPwLen} />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                Confirm New Password *
+              </label>
+              <input
+                type={showPasswords ? 'text' : 'password'}
+                value={confirmNewPassword}
+                onChange={(e) => setConfirmNewPassword(e.target.value)}
+                minLength={minPwLen}
+                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-lg text-xs bg-white dark:bg-gray-950"
+                required
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={savingPassword}
+              className="px-4 py-2 rounded-lg bg-[#ff4300] hover:bg-[#d93800] disabled:opacity-60 text-white text-xs font-bold cursor-pointer"
+            >
+              {savingPassword ? 'Updating...' : 'Save New Password'}
+            </button>
+          </form>
+
+          <div className="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-5 space-y-3">
+            <div className="flex items-start gap-2.5">
+              <RotateCcw className="w-4 h-4 text-[#465FFF] shrink-0 mt-0.5" />
+              <div>
+                <h4 className="text-sm font-bold text-gray-900 dark:text-white">
+                  Reset Password via Recovery Token
+                </h4>
+                <p className="text-xs text-gray-500 mt-0.5">
+                  Generate a single-use password reset token or open the password recovery portal if you forgot your current password.
+                </p>
               </div>
             </div>
-          )}
 
-          <div>
-            <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-              New Password *
-            </label>
-            <input
-              type={showPasswords ? 'text' : 'password'}
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              minLength={minPwLen}
-              className="w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-lg text-xs bg-white dark:bg-gray-950"
-              required
-            />
-            <PasswordStrengthMeter password={newPassword} minLength={minPwLen} />
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={requestingResetToken}
+                onClick={handleRequestResetToken}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#292933] hover:bg-[#1b1b28] disabled:opacity-60 text-white text-xs font-semibold cursor-pointer"
+              >
+                <Link2 className="w-3.5 h-3.5 text-[#ff4300]" />
+                <span>{requestingResetToken ? 'Issuing Token...' : 'Request Reset Token'}</span>
+              </button>
+
+              <Link
+                to={isPrivileged ? '/reset-password?portal=admin' : '/reset-password'}
+                className="px-3.5 py-2 rounded-lg border border-gray-300 dark:border-gray-700 text-xs font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800"
+              >
+                Open Reset Password Page
+              </Link>
+            </div>
+
+            {resetRequestMessage && (
+              <div className="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 text-xs text-emerald-800 dark:text-emerald-200 space-y-2">
+                <p>{resetRequestMessage}</p>
+                {resetPreviewToken && (
+                  <Link
+                    to={`/reset-password?token=${encodeURIComponent(resetPreviewToken)}${isPrivileged ? '&portal=admin' : ''}`}
+                    className="inline-block px-3 py-1.5 rounded bg-[#ff4300] text-white font-bold"
+                  >
+                    Continue to Reset Password →
+                  </Link>
+                )}
+              </div>
+            )}
           </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-              Confirm New Password *
-            </label>
-            <input
-              type={showPasswords ? 'text' : 'password'}
-              value={confirmNewPassword}
-              onChange={(e) => setConfirmNewPassword(e.target.value)}
-              minLength={minPwLen}
-              className="w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-lg text-xs bg-white dark:bg-gray-950"
-              required
-            />
-          </div>
-
-          <button
-            type="submit"
-            disabled={savingPassword}
-            className="px-4 py-2 rounded-lg bg-[#ff4300] hover:bg-[#d93800] disabled:opacity-60 text-white text-xs font-bold cursor-pointer"
-          >
-            {savingPassword ? 'Updating...' : 'Save New Password'}
-          </button>
-        </form>
+        </div>
       )}
 
       {/* SECTION 3: ACTIVE SESSIONS */}

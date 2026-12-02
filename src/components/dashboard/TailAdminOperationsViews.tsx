@@ -479,7 +479,7 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#465FFF] hover:bg-[#3641F5] text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
               >
                 <Printer className="w-4 h-4" />
-                <span>Print / Export PDF</span>
+                <span>Print Previewer</span>
               </button>
             </div>
 

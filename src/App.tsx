@@ -585,6 +585,7 @@ const TAB_TO_ROUTE: Partial<Record<AdminTab, string>> = {
   'security-events': '/admin/security',
   'security-settings': '/admin/security',
   audit: '/admin/audit-logs',
+  'admin-password': '/admin/password',
   'database-backup': '/admin/backup',
   profile: '/admin/profile'
 };
@@ -728,6 +729,14 @@ export default function App() {
                   element={
                     <RequireAdmin>
                       <AdminDashboardRoute initialTab="profile" />
+                    </RequireAdmin>
+                  }
+                />
+                <Route
+                  path="/admin/password"
+                  element={
+                    <RequireAdmin>
+                      <AdminDashboardRoute initialTab="admin-password" />
                     </RequireAdmin>
                   }
                 />

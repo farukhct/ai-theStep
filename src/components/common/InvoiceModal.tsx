@@ -1,9 +1,30 @@
-import React, { useEffect } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Printer, Download, X, CheckCircle, ShieldCheck, AlertCircle, Clock } from 'lucide-react';
-import { Order } from '../../types';
+import {
+  Printer,
+  Download,
+  X,
+  CheckCircle,
+  ShieldCheck,
+  AlertCircle,
+  Clock,
+  ZoomIn,
+  ZoomOut,
+  RotateCcw,
+  Eye,
+  FileText
+} from 'lucide-react';
+import { BangladeshAddress, Order } from '../../types';
 import { THESTEPS_CONTACT } from '../../config/constants';
 import { getPaymentChannelName } from '../../config/epsPaymentOptions';
+import {
+  buildPrintableInvoiceHtml,
+  doInvoiceAddressesDiffer,
+  formatInvoiceAddressLocation,
+  formatInvoiceDate,
+  getInvoicePaymentStatusLabel,
+  type InvoicePrintFormat
+} from '../../utils/invoiceHtml';
 
 interface InvoiceModalProps {
   order: Order | null;
@@ -11,222 +32,173 @@ interface InvoiceModalProps {
   onClose: () => void;
 }
 
-const escapeHtml = (value: unknown): string =>
-  String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
+const ZOOM_PRESETS = [75, 100, 125] as const;
 
-const getPaymentStatusLabel = (order: Order): string => {
-  if (order.paymentStatus === 'paid') return 'Payment Completed';
-  if (order.paymentStatus === 'refunded') return 'Payment Refunded';
-  if (order.paymentStatus === 'failed') return 'Payment Failed';
-  if (order.paymentMethod === 'bank_transfer') return 'Pending Bank Verification';
-  return 'Payment Pending';
+const PAPER_WIDTH_PX: Record<InvoicePrintFormat, number> = {
+  a4: 794,
+  'a4-landscape': 1040,
+  thermal: 320
+};
+
+const PAPER_SPEC_LABEL: Record<InvoicePrintFormat, string> = {
+  a4: 'A4 Portrait · 210×297mm',
+  'a4-landscape': 'A4 Landscape · 297×210mm',
+  thermal: '80mm Thermal POS'
 };
 
 export const InvoiceModal: React.FC<InvoiceModalProps> = ({ order, isOpen, onClose }) => {
+  const [previewEnabled, setPreviewEnabled] = useState<boolean>(true);
+  const [printFormat, setPrintFormat] = useState<InvoicePrintFormat>('a4');
+  const [zoomLevel, setZoomLevel] = useState<number>(100);
+  const [showSku, setShowSku] = useState<boolean>(true);
+  const [showTax, setShowTax] = useState<boolean>(true);
+  const [showFooter, setShowFooter] = useState<boolean>(true);
+  const [previewFrameHeight, setPreviewFrameHeight] = useState<number>(720);
+  const [printHint, setPrintHint] = useState<string>('');
+  const printFrameRef = useRef<HTMLIFrameElement>(null);
+
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      setPrintHint('');
+      return;
+    }
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        e.stopPropagation();
         onClose();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      document.body.classList.remove('invoice-print-active');
+    };
   }, [isOpen, onClose]);
+
+  useEffect(() => {
+    setPreviewFrameHeight(
+      printFormat === 'thermal' ? 520 : printFormat === 'a4-landscape' ? 580 : 720
+    );
+  }, [printFormat, order?.id]);
+
+  const syncPreviewFrameHeight = useCallback(() => {
+    const frameDoc = printFrameRef.current?.contentDocument;
+    if (!frameDoc) return;
+    const measuredHeight = Math.max(
+      frameDoc.body?.scrollHeight || 0,
+      frameDoc.documentElement?.scrollHeight || 0
+    );
+    if (measuredHeight > 0) {
+      setPreviewFrameHeight(Math.max(360, measuredHeight + 12));
+    }
+  }, []);
+
+  const previewHtml = useMemo(() => {
+    if (!order) return '';
+    return buildPrintableInvoiceHtml(order, printFormat, THESTEPS_CONTACT, {
+      showSku,
+      showTax,
+      showFooter,
+      showEmbeddedToolbar: false
+    });
+  }, [order, printFormat, showSku, showTax, showFooter]);
 
   if (!isOpen || !order) return null;
 
-  const billingDiffers =
-    order.billingAddress &&
-    (order.billingAddress.fullName !== order.shippingAddress.fullName ||
-      order.billingAddress.phone !== order.shippingAddress.phone ||
-      order.billingAddress.detailedAddress !== order.shippingAddress.detailedAddress ||
-      order.billingAddress.district !== order.shippingAddress.district);
+  const billingDiffers = doInvoiceAddressesDiffer(order);
+  const ship = order.shippingAddress || ({} as Partial<BangladeshAddress>);
+  const bill = order.billingAddress || ({} as Partial<BangladeshAddress>);
+  const items = Array.isArray(order.items) ? order.items : [];
+  const shipLocation = formatInvoiceAddressLocation(ship);
+  const billLocation = formatInvoiceAddressLocation(bill);
+  const shipName = ship.fullName || order.customerName || 'Customer';
+  const shipPhone = ship.phone || order.contactNumber || '';
+  const paperWidthPx = PAPER_WIDTH_PX[printFormat];
+  const scaleFactor = zoomLevel / 100;
 
   const handlePrint = () => {
+    setPrintHint('');
     const previousTitle = document.title;
-    let cleanedUp = false;
+    const invoiceTitle = `Invoice-${order.orderNumber} - ${THESTEPS_CONTACT.brand}`;
+    document.title = invoiceTitle;
 
-    const cleanup = () => {
-      if (cleanedUp) return;
-      cleanedUp = true;
-      document.body.classList.remove('invoice-print-active');
+    let printStarted = false;
+    const restoreTitle = () => {
       document.title = previousTitle;
-      window.removeEventListener('afterprint', cleanup);
     };
 
-    document.body.classList.add('invoice-print-active');
-    document.title = `Invoice-${order.orderNumber} - ${THESTEPS_CONTACT.brand}`;
-    window.addEventListener('afterprint', cleanup);
+    const frameWindow = printFrameRef.current?.contentWindow;
+    const frameDocReady = Boolean(
+      frameWindow &&
+        frameWindow.document?.readyState === 'complete' &&
+        frameWindow.document?.getElementById('invoice-sheet-root')
+    );
 
-    window.requestAnimationFrame(() => {
+    if (frameWindow && frameDocReady) {
+      try {
+        const onFrameAfterPrint = () => {
+          printStarted = true;
+          restoreTitle();
+          frameWindow.removeEventListener('afterprint', onFrameAfterPrint);
+        };
+        frameWindow.addEventListener('afterprint', onFrameAfterPrint);
+        frameWindow.focus();
+        frameWindow.print();
+
+        window.setTimeout(() => {
+          if (!printStarted) {
+            restoreTitle();
+            setPrintHint(
+              'If the browser preview blocked the print popup, click Save HTML and open the downloaded invoice to print or Save as PDF.'
+            );
+          }
+        }, 700);
+        return;
+      } catch {
+        // Fall back to main-window @media print flow below
+      }
+    }
+
+    document.body.classList.add('invoice-print-active');
+    const cleanupMain = () => {
+      printStarted = true;
+      document.body.classList.remove('invoice-print-active');
+      restoreTitle();
+      window.removeEventListener('afterprint', cleanupMain);
+    };
+    window.addEventListener('afterprint', cleanupMain);
+
+    try {
+      window.focus();
       window.print();
-      window.setTimeout(cleanup, 2500);
-    });
+    } catch {
+      cleanupMain();
+      setPrintHint(
+        'Unable to open print dialog automatically. Please use Save HTML to print or Save as PDF.'
+      );
+      return;
+    }
+
+    window.setTimeout(() => {
+      if (!printStarted) {
+        const mediaPrintActive =
+          typeof window.matchMedia === 'function' && window.matchMedia('print').matches;
+        if (!mediaPrintActive) {
+          setPrintHint(
+            'If the browser preview blocked the print popup, click Save HTML and open the downloaded invoice to print or Save as PDF.'
+          );
+        }
+      }
+    }, 700);
   };
 
   const handleDownloadInvoice = () => {
-    const paymentLabel = getPaymentStatusLabel(order);
-    const formattedDate = new Date(order.orderDate).toLocaleDateString('en-GB', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric'
+    const html = buildPrintableInvoiceHtml(order, printFormat, THESTEPS_CONTACT, {
+      showSku,
+      showTax,
+      showFooter,
+      showEmbeddedToolbar: true
     });
-
-    const rowsHtml = order.items
-      .map(
-        (item) => `
-          <tr>
-            <td>
-              <div class="item-name">${escapeHtml(item.name)}</div>
-              <div class="item-sku">SKU: ${escapeHtml(item.variantSku)}</div>
-            </td>
-            <td>${escapeHtml(item.size)} &middot; ${escapeHtml(item.color)}</td>
-            <td class="right mono">&#2547;${Number(item.price || 0).toLocaleString()}</td>
-            <td class="center bold">${Number(item.quantity || 1)}</td>
-            <td class="right mono bold">&#2547;${Number(item.total || 0).toLocaleString()}</td>
-          </tr>
-        `
-      )
-      .join('');
-
-    const billingHtml = billingDiffers
-      ? `
-        <div class="box">
-          <h5>Billed To:</h5>
-          <p class="bold">${escapeHtml(order.billingAddress.fullName)}</p>
-          <p>${escapeHtml(order.billingAddress.detailedAddress)}</p>
-          <p>${escapeHtml(order.billingAddress.upazila)}, ${escapeHtml(order.billingAddress.district)}, ${escapeHtml(order.billingAddress.division)}${order.billingAddress.postcode ? ` - ${escapeHtml(order.billingAddress.postcode)}` : ''}</p>
-          <p class="mono bold">Phone: ${escapeHtml(order.billingAddress.phone)}</p>
-        </div>
-      `
-      : '';
-
-    const html = `<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <title>Tax Invoice ${escapeHtml(order.orderNumber)} - ${escapeHtml(THESTEPS_CONTACT.brand)}</title>
-  <style>
-    @page { size: A4 portrait; margin: 12mm; }
-    * { box-sizing: border-box; }
-    body { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; color: #171717; background: #f5f5f5; margin: 0; padding: 24px; }
-    .toolbar { max-width: 780px; margin: 0 auto 14px; display: flex; justify-content: flex-end; gap: 8px; }
-    .print-btn { background: #171717; color: #fff; border: 0; border-radius: 8px; padding: 9px 16px; font-size: 12px; font-weight: 700; cursor: pointer; }
-    .sheet { max-width: 780px; margin: 0 auto; background: #fff; padding: 36px; border: 1px solid #e5e5e5; border-radius: 12px; }
-    .header { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; border-bottom: 1px solid #e5e5e5; padding-bottom: 24px; }
-    .brand { font-size: 28px; font-weight: 900; color: #ff4300; letter-spacing: -0.02em; }
-    .brand-sub { font-size: 11px; font-weight: 700; letter-spacing: 0.12em; color: #292933; text-transform: uppercase; margin-left: 6px; }
-    .muted { font-size: 12px; color: #737373; margin: 2px 0; }
-    .badge { display: inline-block; background: #171717; color: #fff; font-family: ui-monospace, monospace; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 4px; margin-bottom: 6px; }
-    .status { display: inline-block; margin-top: 8px; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
-    .status.pending { background: #fffbeb; color: #b45309; border-color: #fde68a; }
-    .status.failed { background: #fff1f2; color: #be123c; border-color: #fecdd3; }
-    .status.refunded { background: #f0f9ff; color: #0369a1; border-color: #bae6fd; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 20px; padding: 20px 0; border-bottom: 1px solid #e5e5e5; font-size: 12px; }
-    .box h5 { margin: 0 0 6px; font-size: 11px; text-transform: uppercase; color: #a3a3a3; letter-spacing: 0.06em; }
-    .box p { margin: 2px 0; color: #404040; }
-    .right { text-align: right; }
-    .center { text-align: center; }
-    .bold { font-weight: 700; color: #0a0a0a; }
-    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-    table { width: 100%; border-collapse: collapse; margin: 20px 0; font-size: 12px; }
-    th { text-align: left; padding: 10px 6px; border-bottom: 2px solid #171717; font-size: 11px; text-transform: uppercase; color: #737373; }
-    td { padding: 12px 6px; border-bottom: 1px solid #e5e5e5; vertical-align: top; }
-    .item-name { font-weight: 700; color: #171717; }
-    .item-sku { font-size: 10px; color: #737373; font-family: ui-monospace, monospace; margin-top: 2px; }
-    .totals-wrap { display: flex; justify-content: flex-end; border-top: 1px solid #e5e5e5; padding-top: 14px; }
-    .totals { width: 260px; font-size: 12px; }
-    .totals-row { display: flex; justify-content: space-between; margin-bottom: 7px; color: #525252; }
-    .totals-grand { display: flex; justify-content: space-between; border-top: 2px solid #171717; padding-top: 8px; margin-top: 8px; font-size: 15px; font-weight: 800; color: #0a0a0a; }
-    .footer { margin-top: 36px; padding-top: 18px; border-top: 1px solid #e5e5e5; text-align: center; font-size: 11px; color: #737373; }
-    @media print {
-      body { background: #fff; padding: 0; }
-      .toolbar { display: none !important; }
-      .sheet { border: 0; border-radius: 0; padding: 0; max-width: 100%; }
-    }
-  </style>
-</head>
-<body>
-  <div class="toolbar">
-    <button class="print-btn" onclick="window.print()">Print / Save PDF</button>
-  </div>
-  <div class="sheet">
-    <div class="header">
-      <div>
-        <div><span class="brand">${escapeHtml(THESTEPS_CONTACT.brand)}</span><span class="brand-sub">BANGLADESH</span></div>
-        <p class="muted">${escapeHtml(THESTEPS_CONTACT.tagline)}</p>
-        <p class="muted">BIN / Tax ID: 004918239-0101</p>
-        <p class="muted">${escapeHtml(THESTEPS_CONTACT.address)}</p>
-        <p class="muted">${escapeHtml(THESTEPS_CONTACT.phone)} | ${escapeHtml(THESTEPS_CONTACT.email)}</p>
-      </div>
-      <div class="right">
-        <div class="badge">TAX INVOICE</div>
-        <div class="mono bold" style="font-size:16px;">${escapeHtml(order.orderNumber)}</div>
-        <p class="muted">Date: ${escapeHtml(formattedDate)}</p>
-        <p class="muted">Tracking: <strong class="mono">${escapeHtml(order.trackingNumber || 'N/A')}</strong></p>
-        <div class="status ${escapeHtml(order.paymentStatus)}">${escapeHtml(paymentLabel)}</div>
-      </div>
-    </div>
-
-    <div class="grid">
-      <div class="box">
-        <h5>Deliver To:</h5>
-        <p class="bold">${escapeHtml(order.shippingAddress.fullName)}</p>
-        <p>${escapeHtml(order.shippingAddress.detailedAddress)}</p>
-        <p>${escapeHtml(order.shippingAddress.upazila)}, ${escapeHtml(order.shippingAddress.district)}, ${escapeHtml(order.shippingAddress.division)}${order.shippingAddress.postcode ? ` - ${escapeHtml(order.shippingAddress.postcode)}` : ''}</p>
-        <p class="mono bold">Phone: ${escapeHtml(order.shippingAddress.phone)}</p>
-        ${order.shippingAddress.email ? `<p>Email: ${escapeHtml(order.shippingAddress.email)}</p>` : ''}
-        ${order.shippingAddress.deliveryNotes ? `<p>Delivery Note: ${escapeHtml(order.shippingAddress.deliveryNotes)}</p>` : ''}
-      </div>
-      ${billingHtml}
-      <div class="box right">
-        <h5>Payment Breakdown:</h5>
-        <p>Method: <span class="bold">${escapeHtml(getPaymentChannelName(order.paymentMethod))}</span></p>
-        ${order.transactionId ? `<p class="mono">TRX ID: <span class="bold">${escapeHtml(order.transactionId)}</span></p>` : ''}
-        ${order.emiPlan && order.emiPlan !== 'full' ? `<p>EMI Plan: <span class="bold">${escapeHtml(order.emiPlan)}</span></p>` : ''}
-        <p>Fulfillment Status: <span class="bold" style="text-transform:capitalize;">${escapeHtml(order.orderStatus.replace('_', ' '))}</span></p>
-        ${order.remarks ? `<p style="font-style:italic;color:#737373;">Note: ${escapeHtml(order.remarks)}</p>` : ''}
-      </div>
-    </div>
-
-    <table>
-      <thead>
-        <tr>
-          <th>Item Description</th>
-          <th>Size / Color</th>
-          <th class="right">Unit Price</th>
-          <th class="center">Qty</th>
-          <th class="right">Total</th>
-        </tr>
-      </thead>
-      <tbody>${rowsHtml}</tbody>
-    </table>
-
-    <div class="totals-wrap">
-      <div class="totals">
-        <div class="totals-row"><span>Subtotal:</span><span class="mono bold">&#2547;${Number(order.subtotal || 0).toLocaleString()}</span></div>
-        ${order.discount > 0 ? `<div class="totals-row" style="color:#047857;"><span>Discount${order.couponCode ? ` (${escapeHtml(order.couponCode)})` : ''}:</span><span class="mono">-&#2547;${Number(order.discount || 0).toLocaleString()}</span></div>` : ''}
-        <div class="totals-row"><span>Delivery Charge:</span><span class="mono">${order.shippingFee === 0 ? 'FREE' : `&#2547;${Number(order.shippingFee || 0).toLocaleString()}`}</span></div>
-        <div class="totals-row"><span>VAT / Tax (Included):</span><span class="mono">&#2547;${Number(order.tax || 0).toLocaleString()}</span></div>
-        <div class="totals-grand"><span>Grand Total:</span><span class="mono">&#2547;${Number(order.grandTotal || 0).toLocaleString()}</span></div>
-      </div>
-    </div>
-
-    <div class="footer">
-      <p class="bold" style="color:#404040;">Thank you for shopping with TheSteps Bangladesh (thesteps.com.bd).</p>
-      <p>For exchange or inquiries, email ${escapeHtml(THESTEPS_CONTACT.email)} or call ${escapeHtml(THESTEPS_CONTACT.phoneHours)} within 7 days of delivery.</p>
-      <p class="mono" style="font-size:10px;color:#a3a3a3;margin-top:8px;">This is an authenticated computer-generated invoice requiring no physical signature.</p>
-    </div>
-  </div>
-</body>
-</html>`;
-
     const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -238,12 +210,26 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ order, isOpen, onClo
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
+  const handleStepZoom = (delta: number) => {
+    setZoomLevel((prev) => Math.min(150, Math.max(50, prev + delta)));
+  };
+
   const StatusIcon =
     order.paymentStatus === 'paid'
       ? CheckCircle
       : order.paymentStatus === 'failed'
       ? AlertCircle
       : Clock;
+
+  const modalMaxWidthClass = previewEnabled
+    ? printFormat === 'a4-landscape'
+      ? 'max-w-6xl'
+      : 'max-w-5xl'
+    : printFormat === 'thermal'
+    ? 'max-w-md'
+    : printFormat === 'a4-landscape'
+    ? 'max-w-5xl'
+    : 'max-w-3xl';
 
   const modalContent = (
     <div
@@ -256,33 +242,93 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ order, isOpen, onClo
       }}
       className="fixed inset-0 z-[90] flex items-start justify-center p-3 sm:p-6 bg-neutral-950/65 backdrop-blur-xs overflow-y-auto"
     >
-      <div className="invoice-modal-sheet relative w-full max-w-3xl bg-white rounded-2xl shadow-2xl border border-neutral-200 overflow-hidden my-auto animate-in fade-in zoom-in-95 duration-200">
+      <div
+        className={`invoice-modal-sheet relative w-full ${modalMaxWidthClass} bg-white rounded-2xl shadow-2xl border border-neutral-200 overflow-hidden my-auto animate-in fade-in zoom-in-95 duration-200`}
+      >
         {/* Top Control Bar (Hidden during print) */}
         <div className="no-print bg-neutral-900 text-white px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-emerald-400" />
             <span className="text-xs font-semibold tracking-wide uppercase">
-              Official Tax Invoice · {order.orderNumber}
+              {previewEnabled ? 'Print Previewer' : 'Official Tax Invoice'} · {order.orderNumber}
             </span>
           </div>
-          <div className="flex items-center gap-2">
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div
+              className="inline-flex rounded-lg bg-neutral-800 p-0.5 border border-neutral-700 text-[11px] font-semibold"
+              role="group"
+              aria-label="Invoice print format"
+            >
+              <button
+                type="button"
+                onClick={() => setPrintFormat('a4')}
+                className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                  printFormat === 'a4'
+                    ? 'bg-white text-neutral-900'
+                    : 'text-neutral-300 hover:text-white'
+                }`}
+              >
+                A4 Portrait
+              </button>
+              <button
+                type="button"
+                onClick={() => setPrintFormat('a4-landscape')}
+                className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                  printFormat === 'a4-landscape'
+                    ? 'bg-white text-neutral-900'
+                    : 'text-neutral-300 hover:text-white'
+                }`}
+              >
+                A4 Landscape
+              </button>
+              <button
+                type="button"
+                onClick={() => setPrintFormat('thermal')}
+                className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                  printFormat === 'thermal'
+                    ? 'bg-white text-neutral-900'
+                    : 'text-neutral-300 hover:text-white'
+                }`}
+              >
+                80mm POS
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setPreviewEnabled((prev) => !prev)}
+              aria-pressed={previewEnabled}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                previewEnabled
+                  ? 'bg-emerald-500/20 text-emerald-200 border-emerald-500/40 hover:bg-emerald-500/30'
+                  : 'bg-neutral-800 text-neutral-200 border-neutral-700 hover:bg-neutral-700'
+              }`}
+              title="Switch between live paper Print Previewer and Sheet View"
+            >
+              {previewEnabled ? <Eye className="w-3.5 h-3.5" /> : <FileText className="w-3.5 h-3.5" />}
+              <span>{previewEnabled ? 'Print Preview' : 'Sheet View'}</span>
+            </button>
+
             <button
               type="button"
               onClick={handleDownloadInvoice}
               className="flex items-center gap-1.5 px-3 py-1.5 bg-neutral-800 text-white hover:bg-neutral-700 border border-neutral-700 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
-              title="Download printable HTML invoice"
+              title="Download offline printable HTML invoice"
             >
               <Download className="w-3.5 h-3.5" />
               <span>Save HTML</span>
             </button>
+
             <button
               type="button"
               onClick={handlePrint}
               className="flex items-center gap-1.5 px-3 py-1.5 bg-white text-neutral-900 hover:bg-neutral-100 rounded-lg text-xs font-bold transition-colors cursor-pointer"
             >
               <Printer className="w-3.5 h-3.5" />
-              <span>Print Invoice</span>
+              <span>Print / Save PDF</span>
             </button>
+
             <button
               type="button"
               onClick={onClose}
@@ -294,8 +340,162 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ order, isOpen, onClo
           </div>
         </div>
 
-        {/* Invoice Printable Sheet */}
-        <div className="p-6 sm:p-12 text-neutral-900 bg-white" id="printable-invoice">
+        {/* Print Previewer Secondary Controls Bar */}
+        {previewEnabled && (
+          <div className="no-print bg-neutral-100 border-b border-neutral-200 px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-3 text-xs text-neutral-700">
+            {/* Zoom Controls */}
+            <div className="flex items-center gap-1.5">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500 mr-1">
+                Zoom:
+              </span>
+              <button
+                type="button"
+                onClick={() => handleStepZoom(-15)}
+                disabled={zoomLevel <= 50}
+                aria-label="Zoom out preview"
+                className="p-1 rounded bg-white border border-neutral-300 text-neutral-700 hover:bg-neutral-50 disabled:opacity-40 cursor-pointer"
+              >
+                <ZoomOut className="w-3.5 h-3.5" />
+              </button>
+              <div className="inline-flex rounded-md bg-white border border-neutral-300 p-0.5">
+                {ZOOM_PRESETS.map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setZoomLevel(preset)}
+                    className={`px-2 py-0.5 rounded text-[11px] font-semibold transition-colors cursor-pointer ${
+                      zoomLevel === preset
+                        ? 'bg-neutral-900 text-white'
+                        : 'text-neutral-600 hover:text-neutral-900'
+                    }`}
+                  >
+                    {preset}%
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => handleStepZoom(15)}
+                disabled={zoomLevel >= 150}
+                aria-label="Zoom in preview"
+                className="p-1 rounded bg-white border border-neutral-300 text-neutral-700 hover:bg-neutral-50 disabled:opacity-40 cursor-pointer"
+              >
+                <ZoomIn className="w-3.5 h-3.5" />
+              </button>
+              <span className="font-mono text-[11px] font-semibold text-neutral-600 ml-1">
+                {zoomLevel}%
+              </span>
+              {zoomLevel !== 100 && (
+                <button
+                  type="button"
+                  onClick={() => setZoomLevel(100)}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white border border-neutral-300 text-[11px] font-medium text-neutral-600 hover:text-neutral-900 cursor-pointer"
+                  title="Reset zoom to 100%"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>Reset</span>
+                </button>
+              )}
+            </div>
+
+            {/* Print Visibility Toggles */}
+            <div className="flex flex-wrap items-center gap-4">
+              <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={showSku}
+                  onChange={(e) => setShowSku(e.target.checked)}
+                  className="rounded border-neutral-300 text-neutral-900 focus:ring-neutral-900"
+                />
+                <span className="font-medium text-neutral-700">SKU Codes</span>
+              </label>
+
+              <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={showTax}
+                  onChange={(e) => setShowTax(e.target.checked)}
+                  className="rounded border-neutral-300 text-neutral-900 focus:ring-neutral-900"
+                />
+                <span className="font-medium text-neutral-700">Tax Row</span>
+              </label>
+
+              <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={showFooter}
+                  onChange={(e) => setShowFooter(e.target.checked)}
+                  className="rounded border-neutral-300 text-neutral-900 focus:ring-neutral-900"
+                />
+                <span className="font-medium text-neutral-700">Footer</span>
+              </label>
+
+              <span className="hidden md:inline-block px-2.5 py-0.5 rounded bg-white border border-neutral-300 font-mono text-[11px] text-neutral-600">
+                {PAPER_SPEC_LABEL[printFormat]}
+              </span>
+            </div>
+          </div>
+        )}
+
+        {printHint && (
+          <div className="no-print bg-amber-50 border-b border-amber-200 px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3 text-xs text-amber-900">
+            <span>{printHint}</span>
+            <button
+              type="button"
+              onClick={handleDownloadInvoice}
+              className="px-2.5 py-1 rounded bg-amber-900 text-white font-semibold shrink-0 cursor-pointer"
+            >
+              Save HTML
+            </button>
+          </div>
+        )}
+
+        {/* Live WYSIWYG Print Previewer Desk OR Hidden Print Iframe */}
+        {previewEnabled ? (
+          <div className="no-print bg-neutral-200/85 p-4 sm:p-8 overflow-auto max-h-[75vh]">
+            <div
+              className="mx-auto bg-white shadow-xl ring-1 ring-neutral-300 rounded-sm overflow-hidden transition-[width,height] duration-150"
+              style={{
+                width: `${Math.round(paperWidthPx * scaleFactor)}px`,
+                height: `${Math.round(previewFrameHeight * scaleFactor)}px`,
+                maxWidth: zoomLevel <= 100 ? '100%' : undefined
+              }}
+            >
+              <div
+                style={{
+                  width: `${paperWidthPx}px`,
+                  height: `${previewFrameHeight}px`,
+                  transform: `scale(${scaleFactor})`,
+                  transformOrigin: 'top left'
+                }}
+              >
+                <iframe
+                  ref={printFrameRef}
+                  title={`Print Previewer ${order.orderNumber}`}
+                  srcDoc={previewHtml}
+                  onLoad={syncPreviewFrameHeight}
+                  className="w-full h-full border-0 bg-white block"
+                />
+              </div>
+            </div>
+          </div>
+        ) : (
+          <iframe
+            ref={printFrameRef}
+            title={`Printable Invoice ${order.orderNumber}`}
+            srcDoc={previewHtml}
+            className="no-print invoice-hidden-print-frame fixed w-0 h-0 border-0 opacity-0 pointer-events-none"
+            aria-hidden="true"
+          />
+        )}
+
+        {/* Standard React Sheet (displayed in Sheet View or during native Ctrl+P fallback) */}
+        <div
+          className={`${previewEnabled ? 'hidden print:block ' : ''}${
+            printFormat === 'thermal' ? 'p-5 text-[11px]' : 'p-6 sm:p-12'
+          } text-neutral-900 bg-white`}
+          id="printable-invoice"
+        >
           {/* Header */}
           <div className="flex flex-col sm:flex-row justify-between items-start gap-6 border-b border-neutral-200 pb-8">
             <div>
@@ -315,18 +515,13 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ order, isOpen, onClo
               </p>
             </div>
 
-            <div className="sm:text-right">
+            <div className={printFormat === 'thermal' ? '' : 'sm:text-right'}>
               <span className="inline-block px-3 py-1 rounded bg-neutral-900 text-white font-mono font-bold text-xs uppercase tracking-wider mb-2">
                 TAX INVOICE
               </span>
               <p className="text-base font-bold font-mono text-neutral-950">{order.orderNumber}</p>
               <p className="text-xs text-neutral-500 mt-1">
-                Date:{' '}
-                {new Date(order.orderDate).toLocaleDateString('en-GB', {
-                  day: '2-digit',
-                  month: 'short',
-                  year: 'numeric'
-                })}
+                Date: {formatInvoiceDate(order.orderDate)}
               </p>
               <p className="text-xs text-neutral-500">
                 Tracking:{' '}
@@ -346,7 +541,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ order, isOpen, onClo
                 }`}
               >
                 <StatusIcon className="w-3.5 h-3.5" />
-                <span>{getPaymentStatusLabel(order)}</span>
+                <span>{getInvoicePaymentStatusLabel(order)}</span>
               </div>
             </div>
           </div>
@@ -354,30 +549,32 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ order, isOpen, onClo
           {/* Customer & Billing Details */}
           <div
             className={`grid grid-cols-1 ${
-              billingDiffers ? 'sm:grid-cols-3' : 'sm:grid-cols-2'
-            } gap-6 py-6 border-b border-neutral-200 text-xs`}
+              printFormat === 'thermal'
+                ? 'gap-4'
+                : billingDiffers
+                ? 'sm:grid-cols-3 gap-6'
+                : 'sm:grid-cols-2 gap-6'
+            } py-6 border-b border-neutral-200 text-xs`}
           >
             <div>
               <h5 className="font-bold text-neutral-400 uppercase tracking-wider mb-2">
                 Deliver To:
               </h5>
-              <p className="font-bold text-neutral-950 text-sm">{order.shippingAddress.fullName}</p>
-              <p className="text-neutral-600 mt-0.5">{order.shippingAddress.detailedAddress}</p>
-              <p className="text-neutral-600">
-                {order.shippingAddress.upazila}, {order.shippingAddress.district},{' '}
-                {order.shippingAddress.division}{' '}
-                {order.shippingAddress.postcode ? `- ${order.shippingAddress.postcode}` : ''}
-              </p>
-              <p className="text-neutral-700 font-mono font-semibold mt-1">
-                Phone: {order.shippingAddress.phone}
-              </p>
-              {order.shippingAddress.email && (
-                <p className="text-neutral-600">Email: {order.shippingAddress.email}</p>
+              <p className="font-bold text-neutral-950 text-sm">{shipName}</p>
+              {ship.detailedAddress && (
+                <p className="text-neutral-600 mt-0.5">{ship.detailedAddress}</p>
               )}
-              {order.shippingAddress.deliveryNotes && (
-                <p className="text-neutral-500 mt-1">
-                  Delivery Note: {order.shippingAddress.deliveryNotes}
+              {shipLocation && <p className="text-neutral-600">{shipLocation}</p>}
+              {shipPhone && (
+                <p className="text-neutral-700 font-mono font-semibold mt-1">
+                  Phone: {shipPhone}
                 </p>
+              )}
+              {(ship.email || order.email) && (
+                <p className="text-neutral-600">Email: {ship.email || order.email}</p>
+              )}
+              {ship.deliveryNotes && (
+                <p className="text-neutral-500 mt-1">Delivery Note: {ship.deliveryNotes}</p>
               )}
             </div>
 
@@ -386,20 +583,22 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ order, isOpen, onClo
                 <h5 className="font-bold text-neutral-400 uppercase tracking-wider mb-2">
                   Billed To:
                 </h5>
-                <p className="font-bold text-neutral-950 text-sm">{order.billingAddress.fullName}</p>
-                <p className="text-neutral-600 mt-0.5">{order.billingAddress.detailedAddress}</p>
-                <p className="text-neutral-600">
-                  {order.billingAddress.upazila}, {order.billingAddress.district},{' '}
-                  {order.billingAddress.division}{' '}
-                  {order.billingAddress.postcode ? `- ${order.billingAddress.postcode}` : ''}
+                <p className="font-bold text-neutral-950 text-sm">
+                  {bill.fullName || order.customerName}
                 </p>
-                <p className="text-neutral-700 font-mono font-semibold mt-1">
-                  Phone: {order.billingAddress.phone}
-                </p>
+                {bill.detailedAddress && (
+                  <p className="text-neutral-600 mt-0.5">{bill.detailedAddress}</p>
+                )}
+                {billLocation && <p className="text-neutral-600">{billLocation}</p>}
+                {bill.phone && (
+                  <p className="text-neutral-700 font-mono font-semibold mt-1">
+                    Phone: {bill.phone}
+                  </p>
+                )}
               </div>
             )}
 
-            <div className="sm:text-right">
+            <div className={printFormat === 'thermal' ? '' : 'sm:text-right'}>
               <h5 className="font-bold text-neutral-400 uppercase tracking-wider mb-2">
                 Payment Breakdown:
               </h5>
@@ -411,18 +610,20 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ order, isOpen, onClo
               </p>
               {order.transactionId && (
                 <p className="text-neutral-700 font-mono">
-                  TRX ID: <span className="font-semibold text-neutral-900">{order.transactionId}</span>
+                  TRX ID:{' '}
+                  <span className="font-semibold text-neutral-900">{order.transactionId}</span>
                 </p>
               )}
               {order.emiPlan && order.emiPlan !== 'full' && (
                 <p className="text-neutral-700">
-                  EMI Plan: <span className="font-semibold text-neutral-900 uppercase">{order.emiPlan}</span>
+                  EMI Plan:{' '}
+                  <span className="font-semibold text-neutral-900 uppercase">{order.emiPlan}</span>
                 </p>
               )}
               <p className="text-neutral-700">
                 Fulfillment Status:{' '}
                 <span className="font-semibold text-neutral-900 capitalize">
-                  {order.orderStatus.replace('_', ' ')}
+                  {String(order.orderStatus || 'confirmed').replace(/_/g, ' ')}
                 </span>
               </p>
               {order.remarks && (
@@ -437,26 +638,41 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ order, isOpen, onClo
               <thead>
                 <tr className="border-b-2 border-neutral-900 text-neutral-500 uppercase tracking-wider text-[11px]">
                   <th className="py-2.5">Item Description</th>
-                  <th className="py-2.5">Size / Color</th>
+                  {printFormat !== 'thermal' && <th className="py-2.5">Size / Color</th>}
                   <th className="py-2.5 text-right">Unit Price</th>
                   <th className="py-2.5 text-center">Qty</th>
                   <th className="py-2.5 text-right">Total</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-200">
-                {order.items.map((item, index) => (
-                  <tr key={`${item.variantId}-${index}`} className="print-break-inside-avoid">
+                {items.map((item, index) => (
+                  <tr
+                    key={`${item.variantId || 'item'}-${index}`}
+                    className="print-break-inside-avoid"
+                  >
                     <td className="py-3 pr-2">
                       <p className="font-bold text-neutral-900">{item.name}</p>
-                      <p className="text-[10px] text-neutral-400 font-mono">SKU: {item.variantSku}</p>
+                      {(showSku || printFormat === 'thermal') && (
+                        <p className="text-[10px] text-neutral-400 font-mono">
+                          {showSku ? `SKU: ${item.variantSku || 'N/A'}` : ''}
+                          {printFormat === 'thermal'
+                            ? `${showSku ? ' · ' : ''}${item.size} / ${item.color}`
+                            : ''}
+                        </p>
+                      )}
                     </td>
-                    <td className="py-3 text-neutral-600">
-                      <span className="font-medium text-neutral-900">{item.size}</span> · {item.color}
-                    </td>
+                    {printFormat !== 'thermal' && (
+                      <td className="py-3 text-neutral-600">
+                        <span className="font-medium text-neutral-900">{item.size}</span> ·{' '}
+                        {item.color}
+                      </td>
+                    )}
                     <td className="py-3 text-right font-mono text-neutral-700">
                       ৳{Number(item.price || 0).toLocaleString()}
                     </td>
-                    <td className="py-3 text-center font-bold text-neutral-900">{item.quantity}</td>
+                    <td className="py-3 text-center font-bold text-neutral-900">
+                      {Number(item.quantity || 1)}
+                    </td>
                     <td className="py-3 text-right font-mono font-bold text-neutral-950">
                       ৳{Number(item.total || 0).toLocaleString()}
                     </td>
@@ -475,7 +691,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ order, isOpen, onClo
                   ৳{Number(order.subtotal || 0).toLocaleString()}
                 </span>
               </div>
-              {order.discount > 0 && (
+              {Number(order.discount || 0) > 0 && (
                 <div className="flex justify-between text-emerald-700">
                   <span>
                     Special Discount{order.couponCode ? ` (${order.couponCode})` : ''}:
@@ -486,15 +702,19 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ order, isOpen, onClo
               <div className="flex justify-between text-neutral-600">
                 <span>Delivery Charge:</span>
                 <span className="font-mono text-neutral-900">
-                  {order.shippingFee === 0 ? 'FREE' : `৳${Number(order.shippingFee || 0).toLocaleString()}`}
+                  {Number(order.shippingFee || 0) === 0
+                    ? 'FREE'
+                    : `৳${Number(order.shippingFee || 0).toLocaleString()}`}
                 </span>
               </div>
-              <div className="flex justify-between text-neutral-600">
-                <span>VAT / Tax (Included):</span>
-                <span className="font-mono text-neutral-900">
-                  ৳{Number(order.tax || 0).toLocaleString()}
-                </span>
-              </div>
+              {showTax && (
+                <div className="flex justify-between text-neutral-600">
+                  <span>VAT / Tax (Included):</span>
+                  <span className="font-mono text-neutral-900">
+                    ৳{Number(order.tax || 0).toLocaleString()}
+                  </span>
+                </div>
+              )}
               <div className="flex justify-between pt-2 border-t-2 border-neutral-900 font-bold text-base text-neutral-950">
                 <span>Grand Total:</span>
                 <span className="font-mono">
@@ -505,18 +725,20 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ order, isOpen, onClo
           </div>
 
           {/* Footer note */}
-          <div className="mt-12 pt-6 border-t border-neutral-200 text-center text-[11px] text-neutral-500 print-break-inside-avoid">
-            <p className="font-semibold text-neutral-700">
-              Thank you for shopping with TheSteps Bangladesh (thesteps.com.bd).
-            </p>
-            <p className="mt-0.5">
-              For exchange or inquiries, email {THESTEPS_CONTACT.email} or call{' '}
-              {THESTEPS_CONTACT.phoneHours} within 7 days of delivery.
-            </p>
-            <p className="text-[10px] text-neutral-400 mt-2 font-mono">
-              This is an authenticated computer-generated invoice requiring no physical signature.
-            </p>
-          </div>
+          {showFooter && (
+            <div className="mt-12 pt-6 border-t border-neutral-200 text-center text-[11px] text-neutral-500 print-break-inside-avoid">
+              <p className="font-semibold text-neutral-700">
+                Thank you for shopping with TheSteps Bangladesh (thesteps.com.bd).
+              </p>
+              <p className="mt-0.5">
+                For exchange or inquiries, email {THESTEPS_CONTACT.email} or call{' '}
+                {THESTEPS_CONTACT.phoneHours} within 7 days of delivery.
+              </p>
+              <p className="text-[10px] text-neutral-400 mt-2 font-mono">
+                This is an authenticated computer-generated invoice requiring no physical signature.
+              </p>
+            </div>
+          )}
         </div>
       </div>
     </div>
