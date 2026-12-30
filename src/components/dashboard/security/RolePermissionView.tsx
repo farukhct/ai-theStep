@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Shield, Plus, Trash2, Check, Lock } from 'lucide-react';
-import { apiRequest } from '../../../services/apiClient';
+import { apiRequest, ApiError } from '../../../services/apiClient';
 import { useAuth } from '../../../context/AuthContext';
 import { useNotification } from '../../../context/NotificationContext';
 import { PermissionRecord, RoleRecord } from '../../../types';
@@ -10,7 +10,7 @@ interface RolePermissionViewProps {
 }
 
 export const RolePermissionView: React.FC<RolePermissionViewProps> = ({ mode }) => {
-  const { hasPermission } = useAuth();
+  const { hasPermission, refreshSessionUser } = useAuth();
   const { addToast } = useNotification();
 
   const [roles, setRoles] = useState<RoleRecord[]>([]);
@@ -46,11 +46,16 @@ export const RolePermissionView: React.FC<RolePermissionViewProps> = ({ mode }) 
         setSelectedRoleId(editable.id);
       }
     } catch (err: any) {
+      if (err instanceof ApiError && err.status === 401) {
+        addToast('Session Expired', 'Please sign in again to view roles & permissions.', 'warning');
+        refreshSessionUser().catch(() => { /* handled by auth guard */ });
+        return;
+      }
       addToast('Load Failed', err.message || 'Unable to load roles & permissions.', 'error');
     } finally {
       setLoading(false);
     }
-  }, [selectedRoleId, addToast]);
+  }, [selectedRoleId, addToast, refreshSessionUser]);
 
   useEffect(() => {
     loadData();

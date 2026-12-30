@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { AppNotification } from '../types';
 
 interface ToastItem {
@@ -54,7 +54,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     localStorage.setItem('sd_notifications', JSON.stringify(notifications));
   }, [notifications]);
 
-  const playAlertSound = () => {
+  const playAlertSound = useCallback(() => {
     try {
       const audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
       const osc = audioCtx.createOscillator();
@@ -71,67 +71,87 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     } catch {
       // AudioContext blocked until gesture
     }
-  };
+  }, []);
 
-  const addToast = (title: string, message: string, type: 'success' | 'error' | 'info' | 'warning' = 'info') => {
-    const id = `toast-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
-    setToasts((prev) => [...prev, { id, title, message, type }]);
-    playAlertSound();
+  const addToast = useCallback(
+    (title: string, message: string, type: 'success' | 'error' | 'info' | 'warning' = 'info') => {
+      const id = `toast-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+      let added = false;
+      setToasts((prev) => {
+        if (prev.some((t) => t.title === title && t.message === message && t.type === type)) {
+          return prev;
+        }
+        added = true;
+        return [...prev.slice(-3), { id, title, message, type }];
+      });
+      if (added) {
+        playAlertSound();
+        setTimeout(() => {
+          setToasts((prev) => prev.filter((t) => t.id !== id));
+        }, 4000);
+      }
+    },
+    [playAlertSound]
+  );
 
-    setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 4000);
-  };
+  const addNotification = useCallback(
+    (
+      title: string,
+      message: string,
+      type: 'order' | 'inventory' | 'payment' | 'security' | 'system' = 'order',
+      link?: string
+    ) => {
+      const newNotif: AppNotification = {
+        id: `notif-${Date.now()}`,
+        title,
+        message,
+        type,
+        isRead: false,
+        timestamp: new Date().toISOString(),
+        link
+      };
+      setNotifications((prev) => [newNotif, ...prev]);
+      addToast(title, message, type === 'security' || type === 'inventory' ? 'warning' : 'success');
+    },
+    [addToast]
+  );
 
-  const addNotification = (
-    title: string,
-    message: string,
-    type: 'order' | 'inventory' | 'payment' | 'security' | 'system' = 'order',
-    link?: string
-  ) => {
-    const newNotif: AppNotification = {
-      id: `notif-${Date.now()}`,
-      title,
-      message,
-      type,
-      isRead: false,
-      timestamp: new Date().toISOString(),
-      link
-    };
-    setNotifications((prev) => [newNotif, ...prev]);
-    addToast(title, message, type === 'security' || type === 'inventory' ? 'warning' : 'success');
-  };
-
-  const markAsRead = (id: string) => {
+  const markAsRead = useCallback((id: string) => {
     setNotifications((prev) =>
       prev.map((n) => (n.id === id ? { ...n, isRead: true } : n))
     );
-  };
+  }, []);
 
-  const markAllAsRead = () => {
+  const markAllAsRead = useCallback(() => {
     setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
-  };
+  }, []);
 
-  const clearNotification = (id: string) => {
+  const clearNotification = useCallback((id: string) => {
     setNotifications((prev) => prev.filter((n) => n.id !== id));
-  };
+  }, []);
 
-  const unreadCount = notifications.filter((n) => !n.isRead).length;
+  const unreadCount = useMemo(
+    () => notifications.filter((n) => !n.isRead).length,
+    [notifications]
+  );
+
+  const contextValue = useMemo(
+    () => ({
+      notifications,
+      toasts,
+      unreadCount,
+      addToast,
+      addNotification,
+      markAsRead,
+      markAllAsRead,
+      clearNotification,
+      playAlertSound
+    }),
+    [notifications, toasts, unreadCount, addToast, addNotification, markAsRead, markAllAsRead, clearNotification, playAlertSound]
+  );
 
   return (
-    <NotificationContext.Provider
-      value={{
-        notifications,
-        toasts,
-        unreadCount,
-        addToast,
-        addNotification,
-        markAsRead,
-        markAllAsRead,
-        clearNotification,
-        playAlertSound
-      }}
-    >
+    <NotificationContext.Provider value={contextValue}>
       {children}
       {/* Toast Notification Container */}
       <div className="fixed bottom-20 sm:bottom-5 right-4 z-[70] flex flex-col gap-2 max-w-sm w-full pointer-events-none">

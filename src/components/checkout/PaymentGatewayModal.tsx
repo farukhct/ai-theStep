@@ -17,6 +17,8 @@ import { getPaymentChannelInfo } from '../../config/epsPaymentOptions';
 import { EpsLogo, PaymentChannelLogo } from './EpsPaymentBadge';
 import { optimizeLocalImage } from '../../utils/imageUtils';
 import { apiRequest, ApiError } from '../../services/apiClient';
+import { useStore } from '../../context/StoreContext';
+import { DEFAULT_PAYMENT_CONFIG } from '../../config/commerceSeed';
 
 export interface PaymentGatewaySuccessResult {
   transactionId: string;
@@ -85,6 +87,16 @@ export const PaymentGatewayModal: React.FC<PaymentGatewayModalProps> = ({
 }) => {
   const channel = getPaymentChannelInfo(paymentMethod);
   const [step, setStep] = useState<'input' | 'otp' | 'pin' | 'processing'>('input');
+  const { websiteSettings } = useStore();
+  const paymentConfig = websiteSettings.paymentConfig || DEFAULT_PAYMENT_CONFIG;
+  const activeMerchant = paymentConfig.merchantAccount;
+  const activeGateway = paymentConfig.paymentGateway;
+  const matchingDigitalAccount = paymentConfig.digitalAccounts.find(
+    (a) => a.enabled && a.provider === paymentMethod
+  );
+  const activeBankAccounts = paymentConfig.bankAccounts.filter(
+    (b) => b.enabled && b.onlineBankingEnabled
+  );
   const [walletNumber, setWalletNumber] = useState('01712998877');
   const [acceptedTos, setAcceptedTos] = useState(true);
   const [otp, setOtp] = useState(debugOtpHint || '123456');
@@ -452,7 +464,19 @@ export const PaymentGatewayModal: React.FC<PaymentGatewayModalProps> = ({
         <div className="px-5 py-3.5 bg-neutral-50 border-b border-neutral-200 flex justify-between items-center text-xs">
           <div>
             <p className="text-neutral-500 font-mono">Invoice: {orderNumber}</p>
-            <p className="text-neutral-800 font-semibold">Merchant: THESTEPS BANGLADESH LTD</p>
+            <p className="text-neutral-800 font-semibold">
+              Merchant: {activeMerchant.merchantName || 'THESTEPS BANGLADESH LTD'}
+              {activeMerchant.merchantId ? (
+                <span className="ml-1.5 text-[10px] font-mono text-neutral-500">
+                  ({activeMerchant.merchantId})
+                </span>
+              ) : null}
+            </p>
+            {activeGateway.displayName && (
+              <p className="text-[10px] text-neutral-500">
+                Gateway: {activeGateway.displayName} · {activeGateway.mode === 'live' ? 'Live' : 'Sandbox'}
+              </p>
+            )}
           </div>
           <div className="text-right">
             <span className="text-neutral-500 block text-[10px] uppercase font-bold">Payable Total</span>
@@ -487,6 +511,22 @@ export const PaymentGatewayModal: React.FC<PaymentGatewayModalProps> = ({
           {/* FLOW 1: MOBILE BANKING (MFS) */}
           {channel.gatewayFlow === 'mfs' && step === 'input' && (
             <form onSubmit={handleWalletSubmit} className="space-y-4 text-xs">
+              {matchingDigitalAccount && (
+                <div className="p-3 bg-neutral-50 rounded-lg border border-neutral-200 space-y-0.5 text-neutral-700">
+                  <p className="font-bold text-neutral-900">
+                    {matchingDigitalAccount.accountLabel || `${channel.name} ${matchingDigitalAccount.accountType}`}
+                    <span className="ml-1.5 text-[10px] uppercase font-semibold text-neutral-500">
+                      ({matchingDigitalAccount.accountType})
+                    </span>
+                  </p>
+                  <p className="font-mono font-bold text-sm text-neutral-950">
+                    {matchingDigitalAccount.accountNumber}
+                  </p>
+                  {matchingDigitalAccount.instructions && (
+                    <p className="text-[11px] text-neutral-500">{matchingDigitalAccount.instructions}</p>
+                  )}
+                </div>
+              )}
               <div>
                 <label className="block font-bold text-neutral-700 mb-1">
                   Your {channel.name} Account Number
@@ -916,12 +956,25 @@ export const PaymentGatewayModal: React.FC<PaymentGatewayModalProps> = ({
           {/* FLOW 4: CORPORATE BANK TRANSFER WITH LOCAL DRIVE DEPOSIT SLIP UPLOAD */}
           {channel.gatewayFlow === 'bank_slip' && step === 'input' && (
             <form onSubmit={handleBankTransferSubmit} className="space-y-4 text-xs">
-              <div className="p-3 bg-neutral-50 rounded-lg border border-neutral-200 space-y-1 text-neutral-700">
-                <p className="font-bold text-neutral-950">TheSteps Bangladesh Corporate Account:</p>
-                <p>Bank: <span className="font-semibold text-neutral-900">The City Bank Ltd</span> (Gulshan Branch)</p>
-                <p>Account Name: <span className="font-semibold text-neutral-900">THESTEPS BANGLADESH LTD</span></p>
-                <p>Account No: <span className="font-mono font-bold text-neutral-900">110.229.400192</span></p>
-                <p>Routing Number: <span className="font-mono text-neutral-900">225261478</span></p>
+              <div className="space-y-2">
+                {(activeBankAccounts.length > 0 ? activeBankAccounts : DEFAULT_PAYMENT_CONFIG.bankAccounts).map((bank) => (
+                  <div key={bank.id} className="p-3 bg-neutral-50 rounded-lg border border-neutral-200 space-y-1 text-neutral-700">
+                    <p className="font-bold text-neutral-950">
+                      {bank.accountName} ({bank.accountType}):
+                    </p>
+                    <p>
+                      Bank: <span className="font-semibold text-neutral-900">{bank.bankName}</span>
+                      {bank.branchName ? ` (${bank.branchName})` : ''}
+                    </p>
+                    <p>Account No: <span className="font-mono font-bold text-neutral-900">{bank.accountNumber}</span></p>
+                    {bank.routingNumber && (
+                      <p>Routing Number: <span className="font-mono text-neutral-900">{bank.routingNumber}</span></p>
+                    )}
+                    {bank.swiftCode && (
+                      <p>SWIFT: <span className="font-mono text-neutral-900">{bank.swiftCode}</span></p>
+                    )}
+                  </div>
+                ))}
               </div>
 
               <div>

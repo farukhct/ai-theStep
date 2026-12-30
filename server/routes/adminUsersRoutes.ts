@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { SecurityStore, toPublicUser, type AccountStatus } from '../data/securityStore.ts';
+import type { CommerceStore } from '../data/commerceStore.ts';
 import {
   createAuthMiddleware,
   getClientIp,
@@ -12,8 +13,9 @@ import { generateOpaqueToken, hashPassword, validatePasswordPolicy, verifyPasswo
 import { isPrivilegedRoleSlug } from '../authorization/rbac.ts';
 
 function escapeCsvCell(val: unknown): string {
-  const str = String(val ?? '').replace(/"/g, '""');
-  return `"${str}"`;
+  const raw = String(val ?? '');
+  const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  return `"${safe.replace(/"/g, '""')}"`;
 }
 
 const createUserSchema = z.object({
@@ -30,7 +32,7 @@ const createUserSchema = z.object({
 
 export function createAdminUsersRoutes(
   store: SecurityStore,
-  options: { exposeDebugTokens?: boolean } = {}
+  options: { exposeDebugTokens?: boolean; commerceStore?: CommerceStore } = {}
 ) {
   const router = Router();
   const mw = createAuthMiddleware(store);
@@ -124,11 +126,35 @@ export function createAdminUsersRoutes(
     const page = Math.max(1, Number(req.query.page || 1));
     const pageSize = Math.min(100, Math.max(5, Number(req.query.pageSize || 15)));
 
+    const allOrders = options.commerceStore ? options.commerceStore.listAllOrders() : [];
+    const buildOrderStats = (u: ReturnType<typeof toPublicUser>) => {
+      const uEmail = (u.email || '').toLowerCase();
+      const uPhone = (u.phoneNumber || '').replace(/[\s()-]/g, '');
+      const matching = allOrders.filter((ord) => {
+        if (ord.orderStatus === 'cancelled') return false;
+        const ordEmail = (ord.email || '').toLowerCase();
+        const ordPhone = (ord.contactNumber || '').replace(/[\s()-]/g, '');
+        return (
+          ord.customerId === u.uid ||
+          (uEmail && ordEmail === uEmail) ||
+          (uPhone && ordPhone && ordPhone === uPhone)
+        );
+      });
+      const totalSpent = matching.reduce((s, o) => s + Number(o.grandTotal || 0), 0);
+      const firstAddr = (u.addresses && u.addresses[0]) as Record<string, unknown> | undefined;
+      const city = String(
+        firstAddr?.district || matching[0]?.shippingAddress?.district || firstAddr?.division || ''
+      ).trim();
+      return { orderCount: matching.length, totalSpent, city };
+    };
+
     let list = store.listUsers().map((u) => {
       const roles = store.getUserRoles(u.id);
       const perms = store.getEffectivePermissions(u.id);
       const mfa = store.getUserMfa(u.id);
-      return toPublicUser(u, roles, perms, Boolean(mfa?.enabled));
+      const pub = toPublicUser(u, roles, perms, Boolean(mfa?.enabled));
+      const metrics = buildOrderStats(pub);
+      return { ...pub, ...metrics };
     });
 
     if (search) {
@@ -138,7 +164,8 @@ export function createAdminUsersRoutes(
           u.username.toLowerCase().includes(search) ||
           u.email.toLowerCase().includes(search) ||
           u.id.toLowerCase().includes(search) ||
-          (u.phoneNumber || '').toLowerCase().includes(search)
+          (u.phoneNumber || '').toLowerCase().includes(search) ||
+          (u.city || '').toLowerCase().includes(search)
       );
     }
 
@@ -168,7 +195,7 @@ export function createAdminUsersRoutes(
     });
 
     if (req.query.format === 'csv') {
-      const headers = ['ID', 'Full Name', 'Username', 'Email', 'Mobile', 'Roles', 'Status', 'Email Verified', 'MFA', 'Registered At', 'Last Login'];
+      const headers = ['ID', 'Full Name', 'Username', 'Email', 'Mobile', 'City', 'Orders', 'Total Spent (BDT)', 'Roles', 'Status', 'Email Verified', 'MFA', 'Registered At', 'Last Login'];
       const rows = list.map((u) =>
         [
           u.id,
@@ -176,6 +203,9 @@ export function createAdminUsersRoutes(
           u.username,
           u.email,
           u.phoneNumber,
+          u.city || '',
+          u.orderCount || 0,
+          u.totalSpent || 0,
           u.roles.map((r) => r.name).join('; '),
           u.status,
           u.emailVerified ? 'Yes' : 'No',

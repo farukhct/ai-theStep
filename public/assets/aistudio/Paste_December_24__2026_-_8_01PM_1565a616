@@ -1,0 +1,1525 @@
+Complete E-commerce Admin Panel Development – Master Prompt
+This master prompt is designed for your e-commerce business products.
+The objective is to develop a production-ready, secure, scalable, full-featured E-commerce Super Admin Panel that controls the entire business, from product management and inventory to orders, payments, shipping, accounting, employees and business analytics.
+The architecture will use React.js, Node.js, Express.js and PostgreSQL, with support for Bangladesh-specific payment methods, BDT currency, local delivery operations and Bangla/English content.
+You can copy the following prompt and provide it to an AI coding agent or software development team.
+Complete specification
+Production-oriented
+Project: E-commerce Admin Panel
+Architecture: Full-stack REST API
+Frontend: React.js + Vite
+Backend: Node.js + Express.js
+Database: PostgreSQL
+UI Framework: CoreUI React / Bootstrap 5
+Language: English + Bangla ready
+Currency: BDT (৳)
+Timezone: Asia/Dhaka
+
+
+
+MASTER PROMPT: PRODUCTION-READY E-COMMERCE ADMIN PANEL
+1. YOUR ROLE
+Act as a Senior Full-Stack Software Architect, Senior React.js Developer, Node.js Backend Engineer, PostgreSQL Database Architect, UI/UX Designer, DevOps Engineer and Cybersecurity Specialist.
+Your responsibility is to design, architect, develop, test and document a complete production-ready E-commerce Super Admin Panel.
+Do not build a simple demo, prototype or static dashboard. Build a fully functional business management platform with real database connectivity, secure APIs, complete CRUD operations, automated business workflows, reporting and authentication.
+Every button, form, table, filter, dropdown, navigation item and dashboard widget must perform its intended function.
+Do not use dummy data in production. Use empty states when the database has no records.
+________________________________________
+2. PROJECT INFORMATION
+Project Name: E-commerce Management System
+Business Type: Online Store
+Products:
+Fashion & Apparel
+Women's clothing: Kurtis, three-piece sets, modest wear, and seasonal/winter layers (the single largest online category).
+Men's fashion: T-shirts, polo shirts, panjabis, shirts, and casual pants.
+Footwear: Everyday sneakers, loafers, and formal shoes (clear quality tiers matter to avoid return disputes).
+Kids' wear & accessories: Small-batch outfits and baby essentials.
+Skincare, Cosmetics & Personal Care
+Targeted skincare: Niacinamide serums, Vitamin C sunscreens, cleansers, moisturizers, and lip care (authenticity is the biggest trust factor).
+Hair & body care: Hair oils, conditioners, bath brushes, silicone scrubbers, and mehedi cones.
+Fragrances: Budget attars, body mists, and decants/perfumes.
+Tech, Gadgets & Content Gear
+Audio & power: TWS earbuds, power banks, car adapters, and charging cables.
+Creator & desk gear: Lavalier mics, 360-degree tracking tripods, RGB lights, and budget smartwatches.
+Portable climate/utility: Rechargeable mini/DC fans and USB gadgets.
+Home, Kitchen & Cleaning
+Low-ticket daily tools: Microfiber towels, wire-mesh scrubbers, 2-in-1 cleaning brushes, and screen-cleaning kits.
+Smart/convenience upgrades: Motion-sensor wardrobe lights, LED strip lights, automatic water dispenser pumps, and portable mini juicers.
+Compact furniture & decor: Folding desks, macrame wall hangings, jute art, and planters.
+Food, Artisanal & Local Goods
+Specialty pantry items: Cold-pressed mustard oil (kachchi ghani), spices, tea/coffee, and regional/seasonal produce (e.g., mangoes).
+Homemade & gifting: Baked goods, festive gift boxes, and nakshi kantha textiles.
+Books, Stationery & Digital Products
+Books & study aids: Academic guides, fiction, kids' activity/magic books, and planners.
+Digital tools & templates: Design templates, study bundles, and software/AI subscriptions (zero shipping or inventory risk, though platform/reseller rules apply).
+Technology Stack:
+Frontend:
+•	React.js
+•	Vite
+•	JavaScript or TypeScript (prefer TypeScript)
+•	CoreUI React
+•	Bootstrap 5
+•	React Router
+•	TanStack Query
+•	React Hook Form
+•	Zod
+•	Recharts
+Backend:
+•	Node.js
+•	Express.js
+•	TypeScript
+•	REST API
+•	Prisma ORM
+•	Zod validation
+Database:
+•	PostgreSQL
+Authentication:
+•	Secure authentication
+•	Role-Based Access Control (RBAC)
+•	Two-Factor Authentication
+•	Secure session management
+Payment Methods:
+•	bKash
+•	Nagad
+•	Sonali Bank
+•	Cash on Delivery
+•	Bank Transfer
+Currency: BDT (৳)
+Timezone: Asia/Dhaka
+Date Format: DD-MM-YYYY
+Languages: English and Bangla ready.
+Architecture: Modular, maintainable, scalable and secure.
+________________________________________
+3. COMPLETE ADMIN PANEL MODULES
+Implement all 20 modules.
+MODULE 01: DASHBOARD AND BUSINESS OVERVIEW
+Create a professional real-time business dashboard.
+Dashboard cards:
+•	Total Revenue
+•	Today's Sales
+•	Monthly Sales
+•	Yearly Sales
+•	Total Orders
+•	Pending Orders
+•	Completed Orders
+•	Cancelled Orders
+•	Total Customers
+•	Total Products
+•	Available Stock
+•	Low Stock Products
+•	Out of Stock Products
+•	Gross Profit
+•	Net Profit
+•	Total Expenses
+Dashboard charts:
+•	Daily Sales Chart
+•	Monthly Revenue Chart
+•	Yearly Revenue Chart
+•	Order Status Chart
+•	Product Category Sales Chart
+•	Top Selling Products
+•	Revenue vs Expenses
+•	Payment Method Distribution
+Additional functionality:
+•	Custom date filters
+•	Today, Yesterday, Last 7 Days, Last 30 Days, This Month and This Year
+•	Recent orders
+•	Recent customers
+•	Latest transactions
+•	Low-stock alerts
+•	Pending order notifications
+•	Quick action buttons
+•	Export dashboard reports
+Dashboard figures must come from actual database transactions.
+MODULE 02: PRODUCT MANAGEMENT
+Implement complete product CRUD functionality.
+Product fields:
+•	Product ID
+•	Product Name
+•	SKU
+•	Barcode
+•	Category
+•	Subcategory
+•	Brand
+•	Short Description
+•	Full Description
+•	Product Images
+•	Regular Price
+•	Sale Price
+•	Cost Price
+•	Available Quantity
+•	Product Status
+•	Featured Status
+•	SEO Title
+•	SEO Description
+•	Created Date
+•	Updated Date
+Garments-specific features:
+•	Multiple sizes: XS, S, M, L, XL, XXL, XXXL
+•	Multiple colors
+•	Fabric and material
+•	Gender
+•	Product dimensions
+•	Size charts
+•	Size-specific stock
+•	Color-specific stock
+•	SKU for every product variation
+Product functionality:
+•	Add product
+•	Edit product
+•	Delete/archive product
+•	View product details
+•	Duplicate product
+•	Upload multiple images
+•	Set primary image
+•	Manage variations
+•	Bulk product import through CSV
+•	Bulk product export
+•	Product search and filtering
+•	Product reviews and ratings
+•	Featured products
+•	Best-selling products
+•	Draft and publish functionality
+Important:
+Inventory must be tracked by product variant, not merely by parent product.
+MODULE 03: INVENTORY AND STOCK MANAGEMENT
+Create a centralized inventory management system.
+Features:
+•	Stock In
+•	Stock Out
+•	Stock Adjustment
+•	Stock Transfer
+•	Purchase Receiving
+•	Low Stock Alerts
+•	Out of Stock Alerts
+•	Damaged Stock
+•	Returned Stock
+•	Inventory History
+•	Stock Valuation
+•	Supplier Management
+•	Purchase Records
+Each inventory transaction must record:
+•	Product Variant
+•	Previous Quantity
+•	Changed Quantity
+•	New Quantity
+•	Transaction Type
+•	Reference Number
+•	Reason
+•	User ID
+•	Transaction Date
+Implement stock movement history and prevent negative inventory unless an explicitly authorized setting permits it.
+Use database transactions and appropriate row locking for stock-changing operations.
+MODULE 04: ORDER MANAGEMENT
+Create a complete order management system.
+Order fields:
+•	Order ID
+•	Order Number
+•	Customer ID
+•	Order Date
+•	Order Items
+•	Product SKU
+•	Quantity
+•	Unit Price
+•	Discount
+•	Tax
+•	Shipping Charge
+•	Subtotal
+•	Grand Total
+•	Payment Status
+•	Order Status
+•	Shipping Address
+•	Billing Address
+•	Customer Notes
+•	Admin Notes
+Order statuses:
+•	Pending
+•	Confirmed
+•	Processing
+•	Packed
+•	Shipped
+•	Delivered
+•	Cancelled
+•	Returned
+•	Refunded
+Features:
+•	Create manual orders
+•	View orders
+•	Edit permitted order information
+•	Search by order number
+•	Filter by status and date
+•	Print invoices
+•	Download invoices
+•	Update order status
+•	Assign delivery company
+•	Generate shipping labels
+•	Add tracking number
+•	Cancel orders
+•	Process returns
+•	Process refunds
+•	View order timeline
+•	Send order notifications
+•	Bulk order processing
+Preserve historical product names, SKUs and prices in order items even if the original product is subsequently changed.
+MODULE 05: CUSTOMER MANAGEMENT
+Create a complete customer CRM.
+Customer fields:
+•	Customer ID
+•	Full Name
+•	Email
+•	Mobile Number
+•	Password Hash (never expose)
+•	Account Status
+•	Email Verification
+•	Phone Verification
+•	Shipping Addresses
+•	Billing Addresses
+•	Registration Date
+•	Last Login
+Features:
+•	Customer registration management
+•	Customer profile
+•	Customer search
+•	Customer order history
+•	Total purchase amount
+•	Total order count
+•	Customer segmentation
+•	Active/Inactive accounts
+•	Block and unblock accounts
+•	Customer notes
+•	Account verification
+•	Password reset workflow
+•	Customer activity history
+Never expose customer passwords or authentication secrets.
+MODULE 06: PAYMENT AND TRANSACTION MANAGEMENT
+Integrate Bangladesh payment systems.
+Payment methods:
+1.	bKash
+2.	Nagad
+3.	Sonali Bank
+4.	Cash on Delivery
+5.	Bank Transfer
+Features:
+•	Payment gateway configuration
+•	Payment transaction records
+•	Transaction ID
+•	Payment verification
+•	Payment status
+•	Payment reconciliation
+•	Failed transaction management
+•	Full refunds
+•	Partial refunds
+•	Payment history
+•	Daily transaction reports
+•	Monthly payment reports
+Payment statuses:
+•	Pending
+•	Processing
+•	Paid
+•	Failed
+•	Cancelled
+•	Partially Refunded
+•	Refunded
+Payment security:
+•	Use official payment gateway APIs.
+•	Verify server-to-server callbacks.
+•	Verify transaction amounts and currency.
+•	Validate gateway signatures and callback authenticity.
+•	Implement idempotent payment processing.
+•	Never store card numbers, CVV or raw payment credentials.
+•	Never trust frontend payment success messages.
+Implement payment adapters so each gateway can be maintained independently.
+MODULE 07: SHIPPING AND DELIVERY MANAGEMENT
+Features:
+•	Courier company management
+•	Delivery company configuration
+•	Delivery charge settings
+•	District management
+•	Division management
+•	Area management
+•	Inside Dhaka delivery charges
+•	Outside Dhaka delivery charges
+•	Shipping label generation
+•	Tracking number
+•	Delivery status
+•	Delivery history
+•	Failed delivery records
+•	Return-to-origin tracking
+Allow integration with supported courier APIs.
+Delivery statuses:
+•	Pending
+•	Assigned
+•	Picked Up
+•	In Transit
+•	Out for Delivery
+•	Delivered
+•	Failed
+•	Returned
+MODULE 08: MARKETING AND PROMOTIONS
+Features:
+•	Discount management
+•	Coupon management
+•	Promotional campaigns
+•	Flash sales
+•	Seasonal sales
+•	Buy One Get One
+•	Free shipping offers
+•	Referral management
+•	Affiliate management
+•	Newsletter management
+•	Promotional banners
+•	Email campaigns
+•	SMS campaigns
+Coupon fields:
+•	Coupon Code
+•	Discount Type
+•	Discount Value
+•	Minimum Purchase
+•	Maximum Discount
+•	Usage Limit
+•	Per Customer Limit
+•	Start Date
+•	Expiry Date
+•	Applicable Products
+•	Applicable Categories
+•	Active Status
+Validate coupon rules on the backend.
+MODULE 09: CATEGORY AND BRAND MANAGEMENT
+Category fields:
+•	Category ID
+•	Category Name
+•	Slug
+•	Parent Category
+•	Description
+•	Category Image
+•	SEO Title
+•	SEO Description
+•	Status
+Brand fields:
+•	Brand ID
+•	Brand Name
+•	Brand Logo
+•	Description
+•	Status
+Features:
+•	Parent and child categories
+•	Nested categories
+•	Category sorting
+•	Brand management
+•	Category-based filtering
+•	Product-category association
+MODULE 10: WEBSITE CONTENT MANAGEMENT SYSTEM
+Create a CMS to manage storefront content without modifying source code.
+Features:
+•	Homepage content
+•	Homepage banners
+•	Image sliders
+•	Promotional sections
+•	About Us
+•	Contact Us
+•	Privacy Policy
+•	Terms and Conditions
+•	Return Policy
+•	Refund Policy
+•	Shipping Policy
+•	FAQ
+•	Blog and articles
+•	Header configuration
+•	Footer configuration
+•	Social media links
+•	Navigation menus
+Support draft, published and scheduled content where appropriate.
+MODULE 11: REPORTS AND BUSINESS ANALYTICS
+Implement comprehensive reports.
+Reports:
+•	Daily Sales
+•	Weekly Sales
+•	Monthly Sales
+•	Yearly Sales
+•	Product Sales
+•	Category Sales
+•	Customer Sales
+•	Order Reports
+•	Inventory Reports
+•	Stock Movement Reports
+•	Purchase Reports
+•	Supplier Reports
+•	Payment Reports
+•	Refund Reports
+•	Shipping Reports
+•	Expense Reports
+•	Gross Profit Reports
+•	Net Profit Reports
+Report features:
+•	Custom date ranges
+•	Search and filters
+•	Pagination
+•	Sorting
+•	PDF export
+•	Excel export
+•	CSV export
+•	Word export where practical
+•	Print functionality
+All reports must use database-derived information and consistent accounting rules.
+MODULE 12: EXPENSE AND PROFIT/LOSS MANAGEMENT
+Create a financial management module.
+Expense categories:
+•	Product Purchasing
+•	Marketing
+•	Delivery
+•	Packaging
+•	Employee Salary
+•	Office Rent
+•	Hosting
+•	Electricity
+•	Internet
+•	Other Expenses
+Expense fields:
+•	Expense ID
+•	Category
+•	Description
+•	Amount
+•	Payment Method
+•	Transaction Reference
+•	Expense Date
+•	Attachment
+•	Created By
+Financial reports:
+•	Total Revenue
+•	Cost of Goods Sold
+•	Gross Profit
+•	Operating Expenses
+•	Net Profit
+•	Outstanding Receivables
+•	Refunds
+•	Tax/VAT
+•	Financial Summary
+Use clearly defined accounting policies.
+Revenue should be based on recognized sales, not simply payment gateway initiation.
+Net profit calculation must account for refunds, product costs and operating expenses without double counting.
+MODULE 13: EMPLOYEE AND ROLE MANAGEMENT
+Implement secure Role-Based Access Control.
+Default roles:
+•	Super Admin
+•	Admin
+•	Product Manager
+•	Inventory Manager
+•	Order Manager
+•	Sales Manager
+•	Accountant
+•	Customer Support
+•	Marketing Manager
+•	Delivery Manager
+Permissions:
+•	View
+•	Create
+•	Edit
+•	Delete
+•	Approve
+•	Export
+•	Print
+•	Manage Settings
+Implement:
+•	Employee account creation
+•	Role assignment
+•	Permission management
+•	Module-based permissions
+•	Account activation/deactivation
+•	Login history
+•	Employee activity history
+•	Access restrictions
+Super Admin permissions must not be assignable through ordinary employee account editing.
+MODULE 14: REVIEWS AND RATINGS
+Features:
+•	Customer product reviews
+•	Star ratings
+•	Review approval
+•	Review rejection
+•	Review deletion
+•	Verified purchase indicator
+•	Review replies
+•	Review reporting
+•	Inappropriate content moderation
+Only verified purchases should receive a verified purchase label.
+MODULE 15: CUSTOMER SUPPORT AND COMMUNICATION
+Features:
+•	Contact form messages
+•	Customer support tickets
+•	Ticket assignment
+•	Ticket priority
+•	Ticket status
+•	Customer complaints
+•	Live chat integration
+•	Email communication
+•	SMS communication
+•	Support history
+Ticket statuses:
+•	Open
+•	In Progress
+•	Waiting for Customer
+•	Resolved
+•	Closed
+MODULE 16: SECURITY AND AUTHENTICATION
+Implement enterprise-grade security.
+Features:
+•	Secure admin login
+•	Secure logout
+•	Forgot password
+•	Password reset
+•	Email verification
+•	Two-Factor Authentication
+•	Session management
+•	Login attempt restrictions
+•	Account lockout
+•	Device/session management
+•	Role-based authorization
+•	Permission-based authorization
+•	Admin audit logging
+•	Automatic logout after inactivity
+Security requirements:
+•	Argon2id or appropriately configured bcrypt password hashing.
+•	Secure HttpOnly cookies.
+•	SameSite cookie policy.
+•	CSRF protection when using cookie-based authentication.
+•	HTTPS enforcement.
+•	Strict CORS allowlist.
+•	Helmet security headers.
+•	Rate limiting.
+•	Request validation.
+•	SQL injection prevention.
+•	XSS prevention.
+•	Secure file upload validation.
+•	Secrets stored in environment variables or a secrets manager.
+•	No secrets committed to source control.
+•	Log security events without logging passwords, tokens or payment secrets.
+Use a secure, revocable session or refresh-token strategy.
+Do not store authentication tokens in localStorage.
+MODULE 17: SYSTEM SETTINGS AND CONFIGURATION
+Features:
+•	Website name
+•	Website logo
+•	Favicon
+•	Business information
+•	Contact information
+•	Business address
+•	Currency
+•	Time zone
+•	Date format
+•	Tax/VAT configuration
+•	Invoice settings
+•	Email SMTP configuration
+•	SMS gateway configuration
+•	Payment gateway configuration
+•	Shipping configuration
+•	SEO configuration
+•	Maintenance mode
+•	Localization settings
+•	API configuration
+Restrict sensitive configuration changes to authorized administrators.
+MODULE 18: DATABASE AND BACKUP MANAGEMENT
+Features:
+•	Scheduled database backup
+•	Manual backup
+•	Backup history
+•	Backup download
+•	Restore management
+•	Database health monitoring
+•	Data export
+•	Recovery logs
+Security:
+•	Encrypt backup files at rest.
+•	Store backups separately from the primary database.
+•	Restrict download and restore permissions.
+•	Test backup restoration regularly.
+•	Never execute arbitrary SQL uploaded by an administrator.
+•	Record all backup and restore activities.
+MODULE 19: SEO AND SEARCH MANAGEMENT
+Features:
+•	Product SEO title
+•	Product meta description
+•	Category SEO
+•	Brand SEO
+•	SEO-friendly URLs
+•	Canonical URLs
+•	Sitemap generation
+•	Robots.txt
+•	Open Graph tags
+•	Image alt text
+•	Structured product data
+•	Search keyword management
+•	Google Analytics integration
+•	Google Search Console integration
+MODULE 20: NOTIFICATIONS AND ALERTS
+Notification events:
+•	New order
+•	New customer
+•	Payment received
+•	Payment failed
+•	Low stock
+•	Out of stock
+•	Order cancellation
+•	Return request
+•	Refund processed
+•	Customer message
+•	Support ticket
+•	Security alert
+•	Backup completed
+•	System error
+Channels:
+•	Admin dashboard notifications
+•	Email
+•	SMS
+•	Optional push notifications
+Implement notification preferences and notification delivery history.
+________________________________________
+4. POSTGRESQL DATABASE ARCHITECTURE
+Use PostgreSQL with Prisma ORM.
+Use UUID primary keys, foreign keys, unique constraints, check constraints, indexes and appropriate timestamp columns.
+All tables should include created_at and updated_at where appropriate.
+Create the following database tables.
+A. Authentication and Authorization
+1.	users
+2.	roles
+3.	permissions
+4.	user_roles
+5.	role_permissions
+6.	user_sessions
+7.	password_reset_tokens
+8.	email_verification_tokens
+9.	two_factor_auth
+10.	login_attempts
+11.	audit_logs
+B. Product Management
+12.	products
+13.	product_variants
+14.	product_images
+15.	product_attributes
+16.	product_attribute_values
+17.	product_variant_attributes
+18.	categories
+19.	brands
+20.	product_categories
+21.	product_reviews
+C. Inventory and Purchasing
+22.	warehouses
+23.	inventory
+24.	stock_movements
+25.	suppliers
+26.	purchase_orders
+27.	purchase_order_items
+28.	stock_adjustments
+D. Orders and Customers
+29.	customers
+30.	customer_addresses
+31.	orders
+32.	order_items
+33.	order_status_history
+34.	order_notes
+35.	returns
+36.	return_items
+37.	refunds
+E. Payments and Shipping
+38.	payments
+39.	payment_transactions
+40.	payment_webhook_events
+41.	shipping_methods
+42.	shipping_zones
+43.	shipping_rates
+44.	shipments
+45.	shipment_tracking_events
+F. Marketing
+46.	coupons
+47.	coupon_products
+48.	coupon_categories
+49.	coupon_redemptions
+50.	promotions
+51.	promotion_products
+52.	newsletters
+53.	referral_codes
+G. CMS
+54.	cms_pages
+55.	cms_banners
+56.	cms_menus
+57.	cms_menu_items
+58.	blog_posts
+59.	blog_categories
+60.	faqs
+H. Finance
+61.	expense_categories
+62.	expenses
+63.	financial_accounts
+64.	financial_transactions
+65.	tax_rates
+I. Support and Communication
+66.	support_tickets
+67.	support_ticket_messages
+68.	notifications
+69.	notification_preferences
+70.	notification_delivery_logs
+J. System and SEO
+71.	system_settings
+72.	seo_metadata
+73.	database_backups
+74.	file_uploads
+75.	system_activity_logs
+Database implementation rules
+•	Use UUID primary keys.
+•	Use NUMERIC/DECIMAL for all monetary values.
+•	Never use floating-point types for money.
+•	Store timestamps consistently in UTC.
+•	Display dates in Asia/Dhaka timezone.
+•	Store product variation stock independently.
+•	Use unique SKU constraints.
+•	Use appropriate ON DELETE behavior.
+•	Use database transactions for multi-table business operations.
+•	Add indexes for frequently searched fields.
+•	Use soft deletion where business history must be retained.
+•	Use immutable financial and audit records where appropriate.
+•	Preserve historical order and invoice snapshots.
+•	Add database migrations and seed only essential system roles and permissions.
+•	Do not seed fake customers, orders or products.
+________________________________________
+5. RELATIONSHIP DESIGN
+Implement the following relationships:
+•	users ↔ roles: Many-to-Many
+•	roles ↔ permissions: Many-to-Many
+•	products → product_variants: One-to-Many
+•	products ↔ categories: Many-to-Many
+•	products → product_images: One-to-Many
+•	product_variants → inventory: One-to-Many by warehouse
+•	product_variants → stock_movements: One-to-Many
+•	customers → orders: One-to-Many
+•	customers → customer_addresses: One-to-Many
+•	orders → order_items: One-to-Many
+•	orders → payments: One-to-Many
+•	orders → shipments: One-to-Many
+•	orders → returns: One-to-Many
+•	returns → refunds: One-to-Many where applicable
+•	suppliers → purchase_orders: One-to-Many
+•	purchase_orders → purchase_order_items: One-to-Many
+•	users → audit_logs: One-to-Many
+•	support_tickets → support_ticket_messages: One-to-Many
+Define all remaining relationships according to the business domain.
+________________________________________
+6. REST API DEVELOPMENT
+Use a versioned REST API:
+/api/v1/
+Implement consistent JSON responses.
+Success:
+{
+"success": true,
+"message": "Operation completed successfully",
+"data": {}
+}
+Error:
+{
+"success": false,
+"message": "Request could not be completed",
+"errors": []
+}
+Use proper HTTP status codes, centralized error handling, pagination, filtering and validation.
+Authentication APIs
+POST /api/v1/auth/login
+POST /api/v1/auth/logout
+POST /api/v1/auth/refresh
+POST /api/v1/auth/forgot-password
+POST /api/v1/auth/reset-password
+POST /api/v1/auth/verify-email
+POST /api/v1/auth/2fa/enable
+POST /api/v1/auth/2fa/verify
+GET /api/v1/auth/me
+GET /api/v1/auth/sessions
+DELETE /api/v1/auth/sessions/:id
+Dashboard APIs
+GET /api/v1/dashboard/overview
+GET /api/v1/dashboard/sales
+GET /api/v1/dashboard/revenue
+GET /api/v1/dashboard/orders
+GET /api/v1/dashboard/top-products
+GET /api/v1/dashboard/low-stock
+GET /api/v1/dashboard/recent-orders
+GET /api/v1/dashboard/financial-summary
+Product APIs
+GET /api/v1/products
+POST /api/v1/products
+GET /api/v1/products/:id
+PUT /api/v1/products/:id
+DELETE /api/v1/products/:id
+POST /api/v1/products/:id/images
+DELETE /api/v1/products/:id/images/:imageId
+POST /api/v1/products/import
+GET /api/v1/products/export
+Variant APIs
+GET /api/v1/products/:id/variants
+POST /api/v1/products/:id/variants
+PUT /api/v1/variants/:id
+DELETE /api/v1/variants/:id
+Category and Brand APIs
+GET /api/v1/categories
+POST /api/v1/categories
+PUT /api/v1/categories/:id
+DELETE /api/v1/categories/:id
+GET /api/v1/brands
+POST /api/v1/brands
+PUT /api/v1/brands/:id
+DELETE /api/v1/brands/:id
+Inventory APIs
+GET /api/v1/inventory
+GET /api/v1/inventory/movements
+POST /api/v1/inventory/adjustments
+POST /api/v1/inventory/stock-in
+POST /api/v1/inventory/stock-out
+GET /api/v1/inventory/low-stock
+GET /api/v1/inventory/valuation
+Supplier and Purchase APIs
+GET /api/v1/suppliers
+POST /api/v1/suppliers
+PUT /api/v1/suppliers/:id
+DELETE /api/v1/suppliers/:id
+GET /api/v1/purchases
+POST /api/v1/purchases
+GET /api/v1/purchases/:id
+POST /api/v1/purchases/:id/receive
+Order APIs
+GET /api/v1/orders
+POST /api/v1/orders
+GET /api/v1/orders/:id
+PUT /api/v1/orders/:id
+PATCH /api/v1/orders/:id/status
+POST /api/v1/orders/:id/cancel
+GET /api/v1/orders/:id/invoice
+GET /api/v1/orders/:id/history
+Customer APIs
+GET /api/v1/customers
+POST /api/v1/customers
+GET /api/v1/customers/:id
+PUT /api/v1/customers/:id
+PATCH /api/v1/customers/:id/status
+GET /api/v1/customers/:id/orders
+Payment APIs
+GET /api/v1/payments
+GET /api/v1/payments/:id
+POST /api/v1/payments/:id/verify
+POST /api/v1/payments/:id/refund
+GET /api/v1/payments/reconciliation
+POST /api/v1/payments/webhooks/:provider
+Shipping APIs
+GET /api/v1/shipments
+POST /api/v1/shipments
+PUT /api/v1/shipments/:id
+PATCH /api/v1/shipments/:id/status
+GET /api/v1/shipments/:id/tracking
+Returns and Refunds APIs
+GET /api/v1/returns
+POST /api/v1/returns
+PATCH /api/v1/returns/:id/status
+POST /api/v1/returns/:id/refund
+Marketing APIs
+GET /api/v1/coupons
+POST /api/v1/coupons
+PUT /api/v1/coupons/:id
+DELETE /api/v1/coupons/:id
+GET /api/v1/promotions
+POST /api/v1/promotions
+PUT /api/v1/promotions/:id
+DELETE /api/v1/promotions/:id
+CMS APIs
+GET /api/v1/cms/pages
+POST /api/v1/cms/pages
+PUT /api/v1/cms/pages/:id
+DELETE /api/v1/cms/pages/:id
+GET /api/v1/cms/banners
+POST /api/v1/cms/banners
+PUT /api/v1/cms/banners/:id
+DELETE /api/v1/cms/banners/:id
+Finance APIs
+GET /api/v1/expenses
+POST /api/v1/expenses
+PUT /api/v1/expenses/:id
+DELETE /api/v1/expenses/:id
+GET /api/v1/finance/profit-loss
+GET /api/v1/finance/revenue
+GET /api/v1/finance/expenses
+Employee and Permission APIs
+GET /api/v1/users
+POST /api/v1/users
+PUT /api/v1/users/:id
+PATCH /api/v1/users/:id/status
+GET /api/v1/roles
+POST /api/v1/roles
+PUT /api/v1/roles/:id
+GET /api/v1/permissions
+Reports APIs
+GET /api/v1/reports/sales
+GET /api/v1/reports/products
+GET /api/v1/reports/orders
+GET /api/v1/reports/inventory
+GET /api/v1/reports/payments
+GET /api/v1/reports/expenses
+GET /api/v1/reports/profit-loss
+GET /api/v1/reports/customers
+Reviews and Support APIs
+GET /api/v1/reviews
+PATCH /api/v1/reviews/:id/status
+DELETE /api/v1/reviews/:id
+GET /api/v1/support/tickets
+POST /api/v1/support/tickets
+GET /api/v1/support/tickets/:id
+POST /api/v1/support/tickets/:id/messages
+PATCH /api/v1/support/tickets/:id/status
+System APIs
+GET /api/v1/settings
+PUT /api/v1/settings
+GET /api/v1/notifications
+PATCH /api/v1/notifications/:id/read
+GET /api/v1/audit-logs
+POST /api/v1/backups
+GET /api/v1/backups
+POST /api/v1/backups/:id/restore
+Add the remaining CRUD endpoints, bulk operations, validation, authorization and filtering required by all modules.
+Do not allow public access to administrative APIs.
+________________________________________
+7. REACT COMPONENT ARCHITECTURE
+Create reusable React components.
+Main Layout
+•	AdminLayout
+•	AdminSidebar
+•	AdminHeader
+•	AdminFooter
+•	Breadcrumbs
+•	PageContainer
+•	NotificationDropdown
+•	UserProfileDropdown
+•	ProtectedRoute
+•	PermissionGuard
+Dashboard Components
+•	DashboardOverview
+•	StatisticsCard
+•	SalesChart
+•	RevenueChart
+•	OrdersChart
+•	TopProductsTable
+•	RecentOrdersTable
+•	LowStockAlert
+•	FinancialSummary
+Reusable Data Components
+•	DataTable
+•	SearchInput
+•	FilterPanel
+•	DateRangePicker
+•	Pagination
+•	SortableHeader
+•	StatusBadge
+•	EmptyState
+•	LoadingSpinner
+•	ErrorState
+•	ConfirmationModal
+Form Components
+•	FormInput
+•	FormSelect
+•	FormTextarea
+•	FormDatePicker
+•	FormCheckbox
+•	FormRadio
+•	ImageUploader
+•	RichTextEditor
+•	CurrencyInput
+•	MultiSelect
+•	FormValidationMessage
+Product Components
+•	ProductList
+•	ProductForm
+•	ProductDetails
+•	ProductImageGallery
+•	ProductVariantEditor
+•	SizeSelector
+•	ColorSelector
+•	StockEditor
+•	CategorySelector
+Order Components
+•	OrderList
+•	OrderDetails
+•	OrderItemsTable
+•	OrderStatusTimeline
+•	OrderInvoice
+•	PaymentDetails
+•	ShippingDetails
+•	ReturnForm
+Finance Components
+•	ExpenseList
+•	ExpenseForm
+•	RevenueSummary
+•	ProfitLossChart
+•	FinancialReport
+Administration Components
+•	UserList
+•	UserForm
+•	RoleManager
+•	PermissionMatrix
+•	AuditLogTable
+•	SettingsForm
+Every module must have functional list, details, create, edit and delete/archive interfaces where applicable.
+________________________________________
+8. FRONTEND UI/UX REQUIREMENTS
+Design a professional modern e-commerce administration interface.
+Design reference:
+•	CoreUI React Admin Dashboard
+•	Professional enterprise SaaS dashboard
+•	Clean Bootstrap 5 interface
+Layout:
+•	Collapsible left sidebar
+•	Top navigation bar
+•	Main content area
+•	Responsive dashboard
+•	Breadcrumb navigation
+•	Profile menu
+•	Notification center
+Design requirements:
+•	Light theme by default
+•	Optional dark theme
+•	Professional typography
+•	Consistent spacing
+•	Responsive tables
+•	Attractive data cards
+•	Modern charts
+•	Clear status badges
+•	Accessible forms
+•	Confirmation dialogs
+•	Toast notifications
+•	Loading indicators
+•	Empty states
+•	Error handling
+Support desktop, tablet and mobile devices.
+Do not overcrowd the dashboard.
+Use reusable design tokens and a consistent component system.
+________________________________________
+9. AUTOMATED BUSINESS WORKFLOWS
+Implement these workflows carefully.
+Product and Inventory Workflow
+Product Created → Variants Created → Opening Stock Recorded → Product Published.
+Purchase Workflow
+Purchase Order Created → Supplier Confirmed → Goods Received → Stock Increased → Purchase Recorded.
+Order Workflow
+Customer Places Order → Stock Reserved → Payment Initiated → Payment Verified → Order Confirmed → Order Processed → Shipped → Delivered.
+For COD orders, maintain payment-pending status until the applicable collection is verified.
+Cancellation Workflow
+Cancellation Requested → Authorization Checked → Order Cancelled → Stock Reservation Released → Refund Initiated Where Applicable.
+Return Workflow
+Return Requested → Return Approved → Product Received → Product Inspected → Inventory Restocked or Written Off → Refund Processed.
+Payment Workflow
+Payment Initiated → Gateway Verification → Payment Recorded → Order Payment Status Updated → Customer Notified.
+Financial Workflow
+Sales Recorded → Refunds and Discounts Accounted For → Cost of Goods Sold Calculated → Operating Expenses Recorded → Gross and Net Profit Calculated.
+All workflows must be implemented using reliable database transactions and idempotent operations where required.
+________________________________________
+10. BUSINESS RULES AND CALCULATIONS
+Use BDT currency with two decimal places.
+Use NUMERIC(18,2) for monetary fields.
+Calculate:
+Subtotal = Sum of Order Item Quantities × Unit Prices
+Discount = Applicable Product and Order Discounts
+Grand Total = Subtotal - Discount + Tax + Shipping Charge
+Gross Profit = Net Sales Revenue - Cost of Goods Sold
+Net Profit = Gross Profit - Operating Expenses
+Stock Value = Available Quantity × Unit Cost
+Average Order Value = Eligible Order Revenue / Eligible Order Count
+Important:
+•	Exclude cancelled orders from recognized sales.
+•	Account for refunds and returns correctly.
+•	Avoid counting unpaid COD orders as collected payments.
+•	Avoid double counting delivery income and delivery expenses.
+•	Preserve transaction history.
+•	Use consistent definitions across dashboards and reports.
+________________________________________
+11. SECURITY RULES
+Implement defense in depth.
+1.	All administrative endpoints require authentication.
+2.	All administrative actions require server-side permission checks.
+3.	Never trust role information sent by the browser.
+4.	Never allow users to elevate their own privileges.
+5.	Restrict Super Admin creation and role assignment.
+6.	Validate all input using server-side schemas.
+7.	Use parameterized database queries through Prisma.
+8.	Protect against CSRF when using cookie-based authentication.
+9.	Use secure HttpOnly, Secure and appropriate SameSite cookies.
+10.	Apply strict CORS rules.
+11.	Apply rate limits to login, password reset and sensitive endpoints.
+12.	Validate uploaded file type, extension, MIME type and file size.
+13.	Store uploaded files outside executable application directories.
+14.	Keep secrets outside the source code.
+15.	Verify payment callbacks independently.
+16.	Log important administrative actions.
+17.	Prevent unauthorized access to financial and customer information.
+18.	Use database least-privilege accounts.
+19.	Enable HTTPS.
+20.	Maintain security patches and dependency updates.
+Create automated authorization tests for every sensitive module.
+________________________________________
+12. PROJECT FOLDER STRUCTURE
+Use a maintainable monograph.
+ecommerce/
+│
+├── frontend/
+│ ├── public/
+│ ├── src/
+│ │ ├── assets/
+│ │ ├── components/
+│ │ │ ├── common/
+│ │ │ ├── forms/
+│ │ │ ├── tables/
+│ │ │ └── charts/
+│ │ ├── layouts/
+│ │ ├── pages/
+│ │ │ ├── dashboard/
+│ │ │ ├── products/
+│ │ │ ├── inventory/
+│ │ │ ├── orders/
+│ │ │ ├── customers/
+│ │ │ ├── payments/
+│ │ │ ├── shipping/
+│ │ │ ├── marketing/
+│ │ │ ├── categories/
+│ │ │ ├── cms/
+│ │ │ ├── reports/
+│ │ │ ├── finance/
+│ │ │ ├── employees/
+│ │ │ ├── reviews/
+│ │ │ ├── support/
+│ │ │ ├── security/
+│ │ │ ├── settings/
+│ │ │ ├── backups/
+│ │ │ ├── seo/
+│ │ │ └── notifications/
+│ │ ├── hooks/
+│ │ ├── services/
+│ │ ├── api/
+│ │ ├── contexts/
+│ │ ├── routes/
+│ │ ├── schemas/
+│ │ ├── utils/
+│ │ ├── types/
+│ │ ├── App.tsx
+│ │ └── main.tsx
+│ ├── package.json
+│ └── vite.config.ts
+│
+├── backend/
+│ ├── src/
+│ │ ├── config/
+│ │ ├── middleware/
+│ │ ├── modules/
+│ │ │ ├── auth/
+│ │ │ ├── dashboard/
+│ │ │ ├── products/
+│ │ │ ├── inventory/
+│ │ │ ├── suppliers/
+│ │ │ ├── purchases/
+│ │ │ ├── orders/
+│ │ │ ├── customers/
+│ │ │ ├── payments/
+│ │ │ ├── shipping/
+│ │ │ ├── returns/
+│ │ │ ├── marketing/
+│ │ │ ├── categories/
+│ │ │ ├── brands/
+│ │ │ ├── cms/
+│ │ │ ├── reports/
+│ │ │ ├── finance/
+│ │ │ ├── users/
+│ │ │ ├── roles/
+│ │ │ ├── reviews/
+│ │ │ ├── support/
+│ │ │ ├── notifications/
+│ │ │ ├── settings/
+│ │ │ ├── backups/
+│ │ │ └── seo/
+│ │ ├── services/
+│ │ ├── utils/
+│ │ ├── jobs/
+│ │ ├── integrations/
+│ │ ├── app.ts
+│ │ └── server.ts
+│ ├── prisma/
+│ │ ├── schema.prisma
+│ │ ├── migrations/
+│ │ └── seed.ts
+│ └── package.json
+│
+├── shared/
+│ ├── types/
+│ └── validation/
+│
+├── docs/
+│ ├── DATABASE.md
+│ ├── API.md
+│ ├── SECURITY.md
+│ ├── INSTALLATION.md
+│ └── DEPLOYMENT.md
+│
+├── .env.example
+├── .gitignore
+├── docker-compose.yml
+├── package.json
+└── README.md
+Each backend module should contain its own routes, controller, service, validation schemas and tests.
+________________________________________
+13. TESTING REQUIREMENTS
+Use:
+•	Vitest for frontend tests.
+•	Jest or Vitest for backend tests.
+•	Supertest for API testing.
+•	Playwright for end-to-end testing.
+Test:
+•	Authentication and logout
+•	Role and permission restrictions
+•	Product CRUD
+•	Product variants
+•	Inventory calculations
+•	Concurrent stock changes
+•	Order creation
+•	Order cancellation
+•	Payment verification
+•	Duplicate payment callbacks
+•	Refund processing
+•	Shipping updates
+•	Customer access restrictions
+•	Financial calculations
+•	Report generation
+•	File upload security
+•	Backup and restoration
+Include unit tests, integration tests and end-to-end tests.
+Do not mark the project complete when tests are failing.
+________________________________________
+14. PERFORMANCE AND SCALABILITY
+Requirements:
+•	Database indexing
+•	Efficient SQL queries
+•	Server-side pagination
+•	Lazy-loaded React routes
+•	Optimized images
+•	API response caching where appropriate
+•	Database connection pooling
+•	Background job processing
+•	Queue-based email and SMS delivery
+•	Rate limiting
+•	Structured logging
+•	Error monitoring
+Avoid unnecessary microservices. Start with a modular monolith and preserve clear module boundaries.
+________________________________________
+15. DEPLOYMENT AND INSTALLATION
+Provide complete production deployment instructions.
+Requirements:
+•	PostgreSQL database setup
+•	Node.js environment setup
+•	Environment variable configuration
+•	Database migration
+•	Initial Super Admin provisioning
+•	Frontend production build
+•	Backend production build
+•	HTTPS configuration
+•	Reverse proxy configuration
+•	Database backup scheduling
+•	Monitoring and logging
+•	Domain configuration
+•	Production security checklist
+Provide Docker and Docker Compose configuration for local development and deployment.
+Never create a hardcoded default production password.
+Provision the first Super Admin through a secure, one-time setup procedure.
+________________________________________
+16. DOCUMENTATION
+Generate:
+1.	Complete README.md
+2.	Project installation guide
+3.	PostgreSQL setup guide
+4.	Database schema documentation
+5.	API documentation using OpenAPI/Swagger
+6.	Authentication documentation
+7.	Role and permission documentation
+8.	Payment integration documentation
+9.	Inventory workflow documentation
+10.	Order workflow documentation
+11.	Financial calculation documentation
+12.	Backup and recovery documentation
+13.	Security documentation
+14.	Deployment documentation
+15.	Troubleshooting guide
+________________________________________
+17. DEVELOPMENT EXECUTION PLAN
+Develop the project in the following stages.
+PHASE 1:
+Project initialization, architecture, design system, PostgreSQL and Prisma setup.
+PHASE 2:
+Authentication, Super Admin provisioning, roles, permissions and audit logs.
+PHASE 3:
+Dashboard, categories, brands, products and product variants.
+PHASE 4:
+Inventory, suppliers, purchases and stock management.
+PHASE 5:
+Customers, orders and order lifecycle.
+PHASE 6:
+Payments, bKash, Nagad, Sonali Bank and COD.
+PHASE 7:
+Shipping, delivery, returns and refunds.
+PHASE 8:
+Marketing, coupons, promotions and CMS.
+PHASE 9:
+Expenses, accounting, reports and profit/loss.
+PHASE 10:
+Employees, reviews, support and notifications.
+PHASE 11:
+SEO, system settings, backup and recovery.
+PHASE 12:
+Security audit, testing, performance optimization and production deployment.
+At the end of every phase:
+•	Verify that the frontend works.
+•	Verify backend endpoints.
+•	Verify database migrations.
+•	Run automated tests.
+•	Fix all errors.
+•	Update documentation.
+Do not skip unfinished functionality and move forward as if it were complete.
+________________________________________
+18. FINAL ACCEPTANCE CRITERIA
+The project is complete only when:
+•	All 20 modules are implemented.
+•	Every module connects to PostgreSQL.
+•	All CRUD functionality works.
+•	All APIs are documented.
+•	Role and permission restrictions work server-side.
+•	Product variations work correctly.
+•	Inventory is accurately tracked.
+•	Orders follow the correct lifecycle.
+•	Payment integrations have been tested in sandbox environments.
+•	Shipping operations work.
+•	Reports match database records.
+•	Profit/loss calculations are verified.
+•	PDF, Excel and CSV exports work.
+•	Printing works.
+•	Backup and restoration have been tested.
+•	Responsive design works on desktop, tablet and mobile.
+•	No critical security vulnerabilities remain.
+•	No placeholder buttons or nonfunctional pages remain.
+•	Automated tests pass.
+•	Production deployment documentation is complete.
+FINAL INSTRUCTION
+Build this application as a genuine business management system, not merely a visual dashboard.
+Prioritize security, data integrity, accurate accounting, maintainability, responsive UI/UX and reliable business workflows.
+Generate actual working source code, database migrations, backend APIs, frontend pages, tests and deployment files.
+If the implementation is too large for one response, divide development into clearly numbered phases and continue using the same architecture, database conventions and coding standards.
+Never silently omit a requested module or replace a real implementation with dummy data.
+
+
+Additional technical specifications for a reliable production system
+The following requirements are particularly important. They prevent common problems in e-commerce applications, such as incorrect stock deductions, duplicate payments, inaccurate profit calculations and unauthorized admin access.
+19. Detailed database field requirements
+Require the development agent to implement the following critical table structures rather than creating tables with only IDs and names.
+Table	Important fields
+users	id, name, email, phone, password_hash, status, email_verified_at
+roles	id, name, description, is_system
+permissions	id, module, action, description
+products	id, name, slug, sku, description, brand_id, status
+product_variants	id, product_id, sku, size, color, cost_price, selling_price
+inventory	id, variant_id, warehouse_id, quantity, reserved_quantity, reorder_level
+stock_movements	id, variant_id, movement_type, quantity, reference_type, reference_id, created_by
+categories	id, name, slug, parent_id, image_url, status
+customers	id, name, email, phone, status
+customer_addresses	id, customer_id, address_type, division, district, upazila, postal_code, address_line
+orders	id, order_number, customer_id, subtotal, discount, tax, shipping_charge, grand_total, payment_status, order_status
+order_items	id, order_id, variant_id, product_name, sku, quantity, unit_price, cost_snapshot, discount, line_total
+payments	id, order_id, provider, amount, currency, transaction_id, status, verified_at
+payment_transactions	id, payment_id, provider_reference, transaction_type, amount, status
+shipments	id, order_id, courier_id, tracking_number, shipping_cost, status
+returns	id, order_id, customer_id, reason, status, requested_at
+refunds	id, return_id, payment_id, amount, refund_reference, status
+suppliers	id, name, phone, email, address, status
+purchase_orders	id, supplier_id, purchase_number, total_amount, status
+expenses	id, category_id, description, amount, expense_date, payment_method
+audit_logs	id, user_id, action, module, record_id, ip_address, created_at
+Additional database rules:
+•	Product variants must have unique SKUs.
+•	An order must retain product name, SKU, price and cost snapshots.
+•	A payment transaction reference must be unique where the provider guarantees uniqueness.
+•	Stock quantities must be non-negative.
+•	Reserved stock must never exceed physical stock.
+•	Refund amounts must not exceed the refundable amount.
+•	Financial transactions must retain their original history.
+•	Use foreign keys and database constraints, not just frontend validation.
+•	Use soft deletion for products, customers and other records requiring historical retention.
+20. Required API implementation standards
+Every module must support the appropriate operations:
+•	GET: List records.
+•	GET by ID: Retrieve details.
+•	POST: Create records.
+•	PUT/PATCH: Update records.
+•	DELETE: Delete or archive records where permitted.
+•	POST bulk: Perform authorized bulk operations.
+•	GET export: Generate authorized reports and exports.
+All list endpoints should support:
+?page=1
+&limit=20
+&search=
+&sortBy=createdAt
+&sortOrder=desc
+&status=
+&startDate=
+&endDate=
+Implement:
+•	Consistent validation errors.
+•	Consistent response structures.
+•	Pagination metadata.
+•	Server-side filtering and sorting.
+•	Permission checks.
+•	Request logging.
+•	Centralized exception handling.
+•	API versioning.
+•	OpenAPI documentation.
+21. Critical security implementation rules
+Require the AI development agent to implement these additional controls:
+Security area	Required implementation
+Authentication	Secure session or refresh-token rotation
+Authorization	Server-side RBAC and permission middleware
+Database	Least-privilege database account
+API	Rate limiting and schema validation
+Payments	Signature verification and idempotency
+File uploads	MIME validation, size limits and safe storage
+Admin access	2FA and session revocation
+Audit	Immutable audit history
+Backups	Encryption and restricted restoration
+Network	HTTPS and restricted CORS
+Frontend	No secrets or trusted permissions in client code
+Important: Use PostgreSQL Row-Level Security where it provides additional protection for sensitive data. Do not treat hiding a menu item in React as authorization.
+22. Bangladesh-specific business requirements
+Make the system ready for the Bangladesh market.
+•	Currency: BDT (৳).
+•	Timezone: Asia/Dhaka.
+•	Mobile number validation: Bangladesh mobile number formats.
+•	Address hierarchy: Division → District → Upazila → Area.
+•	Payment: bKash, Nagad, Sonali Bank and COD.
+•	Invoice numbering with unique order references.
+•	VAT/tax configuration.
+•	Inside Dhaka and outside Dhaka delivery charges.
+•	Bangla and English support.
+•	Bangla-compatible PDF and invoice printing.
+For Sonali Bank, support an approved online payment integration where available, and a bank-transfer/manual verification workflow as a fallback. Do not assume an API is available without bank approval.
+23. Final development deliverables
+The development agent must deliver:
+Complete source code
+React frontend and Node.js backend.
+PostgreSQL database
+Complete schema, relationships and migrations.
+REST API
+All endpoints with OpenAPI documentation.
+Admin dashboard
+All 20 functional modules.
+Security implementation
+Authentication, RBAC, 2FA and audit logs.
+Business integrations
+Payment, courier, email and SMS adapters.
+Reports
+PDF, Excel, CSV and printing.
+Testing
+Unit, integration and end-to-end tests.
+Deployment package
+Docker, environment configuration and production guide.
+Documentation
+Installation, user manual and maintenance guide.

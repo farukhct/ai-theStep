@@ -7,12 +7,9 @@ import {
   Users,
   DollarSign,
   ShieldCheck,
-  ArrowUp,
-  ArrowDown,
   Plus,
   Download,
   Search,
-  SlidersHorizontal,
   Printer,
   AlertTriangle,
   CheckCircle,
@@ -62,12 +59,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useNotification } from '../../context/NotificationContext';
 import { ProductEditorPage } from './ProductEditorPage';
 import { DeleteProductModal } from './DeleteProductModal';
-import {
-  MonthlySalesChart,
-  MonthlyTargetGauge,
-  StatisticsAreaChart,
-  BangladeshDemographicCard
-} from './TailAdminCharts';
+import { FalconEcommerceDashboard } from './FalconEcommerceDashboard';
 import { TailAdminAnalyticsView } from './TailAdminAnalyticsView';
 import {
   CustomersView,
@@ -107,6 +99,18 @@ import { RolePermissionView } from './security/RolePermissionView';
 import { SecurityOperationsView } from './security/SecurityOperationsView';
 import { AdminPasswordCenterView } from './security/AdminPasswordCenterView';
 import { DatabaseBackupRestoreView } from './DatabaseBackupRestoreView';
+import { HeroBannerManagerView } from './HeroBannerManagerView';
+import { CategoryManagerView } from './CategoryManagerView';
+import { SalesReportsView } from './SalesReportsView';
+import { CouponsManagerView } from './CouponsManagerView';
+import { WebsiteSettingsView } from './WebsiteSettingsView';
+import { PrintSetupView } from './PrintSetupView';
+import { SupportMessagesPanel } from './SupportMessagesPanel';
+import { ReturnRequestsPanel } from './ReturnRequestsPanel';
+import { ExpensesProfitLossView } from './ExpensesProfitLossView';
+import { ShippingCourierView } from './ShippingCourierView';
+import { ReviewsModerationView } from './ReviewsModerationView';
+import { SeoSettingsView } from './SeoSettingsView';
 import { PersonalSecurityPanel } from '../auth/PersonalSecurityPanel';
 import { Product, Order, OrderStatus } from '../../types';
 import { getPaymentChannelName } from '../../config/epsPaymentOptions';
@@ -144,6 +148,7 @@ export type AdminTab =
   | 'support-email'
   | 'page-files'
   | 'page-settings'
+  | 'page-print-setup'
   | 'page-pricing'
   | 'page-faq'
   | 'page-integrations'
@@ -160,7 +165,15 @@ export type AdminTab =
   | 'security-events'
   | 'security-settings'
   | 'admin-password'
-  | 'database-backup';
+  | 'database-backup'
+  | 'hero-banners'
+  | 'categories'
+  | 'coupons'
+  | 'reports'
+  | 'expenses'
+  | 'shipping'
+  | 'reviews'
+  | 'seo';
 
 interface AdminDashboardProps {
   isOpen: boolean;
@@ -229,8 +242,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [isMobileSearchOpen, setIsMobileSearchOpen] = useState<boolean>(false);
   const [isNotifDropdownOpen, setIsNotifDropdownOpen] = useState<boolean>(false);
   const [isUserDropdownOpen, setIsUserDropdownOpen] = useState<boolean>(false);
-  const [recentOrderFilter, setRecentOrderFilter] = useState<string>('all');
-  const [isRecentFilterOpen, setIsRecentFilterOpen] = useState<boolean>(false);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -287,6 +298,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       setActiveTab(initialTab);
       if (initialTab === 'add-product' && !editingProduct) {
         setProductEditorState({ mode: 'create', product: null });
+        setOpenMenuGroup('ecommerce');
+      } else if (initialTab === 'hero-banners') {
         setOpenMenuGroup('ecommerce');
       }
     }
@@ -493,10 +506,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     );
   });
 
-  const recentOverviewOrders = orders
-    .filter((o) => recentOrderFilter === 'all' || o.orderStatus === recentOrderFilter)
-    .slice(0, 6);
-
   // Command search quick matches
   const searchQueryTrimmed = globalSearch.trim().toLowerCase();
   const quickProductMatches = searchQueryTrimmed
@@ -554,7 +563,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     'support-tickets': 'Support Tickets',
     'support-email': 'Email Inbox',
     'page-files': 'File Manager',
-    'page-settings': 'Store Settings',
+    'page-settings': 'Website Settings',
+    'page-print-setup': 'Print Setup',
     'page-pricing': 'Merchant Pricing Plans',
     'page-faq': 'Operations FAQs',
     'page-integrations': 'Integrations Hub',
@@ -571,7 +581,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     'security-events': 'Security Events & Alerts',
     'security-settings': 'Security Settings & Policies',
     'admin-password': 'Admin Password & Reset',
-    'database-backup': 'Database Backup & Restore'
+    'database-backup': 'Database Backup & Restore',
+    'hero-banners': 'Storefront Hero Banners',
+    categories: 'Category Management',
+    coupons: 'Coupons & Discounts',
+    reports: 'Sales Reports',
+    expenses: 'Expenses & Profit / Loss',
+    shipping: 'Shipping & Courier Management',
+    reviews: 'Reviews & Ratings Moderation',
+    seo: 'SEO & Search Management'
   };
 
   const quickPageMatches = searchQueryTrimmed
@@ -587,23 +605,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     return (
       <div className="flex flex-col h-full justify-between">
         <div>
-          {/* Brand Header */}
-          <div className={`flex items-center ${compact ? 'justify-center px-3' : 'justify-between px-5'} h-[70px] border-b border-gray-200 dark:border-gray-800`}>
+          {/* Brand Header (Falcon Style) */}
+          <div className={`flex items-center ${compact ? 'justify-center px-3' : 'justify-between px-5'} h-[64px] border-b border-[#D8E2EF] dark:border-[#1E2C3E]`}>
             <button
               type="button"
               onClick={() => selectTab('analytics')}
               className="flex items-center gap-2.5 cursor-pointer min-w-0"
             >
-              <div className="w-9 h-9 rounded-lg bg-[#465FFF] text-white flex items-center justify-center shrink-0 font-bold">
-                <LayoutGrid className="w-5 h-5" />
+              <div className="w-8 h-8 rounded-lg bg-[#2C7BE5] text-white flex items-center justify-center shrink-0 font-bold shadow-xs">
+                <LayoutGrid className="w-4 h-4" />
               </div>
               {!compact && (
                 <div className="text-left min-w-0">
-                  <span className="block text-base font-bold tracking-tight text-gray-900 dark:text-white truncate">
+                  <span className="block text-[17px] font-extrabold tracking-tight text-[#2C7BE5] leading-none truncate">
                     TheSteps
                   </span>
-                  <span className="block text-[11px] text-gray-500 dark:text-gray-400 truncate">
-                    {isSeller ? 'Seller Console' : 'Admin Suite'}
+                  <span className="block text-[10px] font-medium text-[#748194] dark:text-[#9DA9BB] mt-0.5 truncate">
+                    {isSeller ? 'Seller Console' : 'E-Commerce Admin'}
                   </span>
                 </div>
               )}
@@ -613,7 +631,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <button
                 type="button"
                 onClick={() => setIsMobileSidebarOpen(false)}
-                className="p-1.5 rounded-lg text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800 cursor-pointer"
+                className="p-1.5 rounded-lg text-[#5E6E82] hover:bg-white/70 dark:text-[#9DA9BB] dark:hover:bg-[#1B2838] cursor-pointer"
                 aria-label="Close navigation menu"
               >
                 <X className="w-5 h-5" />
@@ -644,8 +662,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   }}
                   className={`w-full flex items-center ${compact ? 'justify-center px-2' : 'justify-between px-3'} py-2.5 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
                     ['analytics', 'traffic-analytics', 'marketing', 'crm', 'logistics', 'finance'].includes(activeTab)
-                      ? 'bg-[#ECF3FF] text-[#465FFF] dark:bg-[#465FFF]/15 dark:text-[#7592FF]'
-                      : 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5'
+                      ? 'bg-[#E6F0FC] text-[#2C7BE5] dark:bg-[#2C7BE5]/15 dark:text-[#66A3F2]'
+                      : 'text-gray-700 hover:bg-white/80 dark:text-gray-300 dark:hover:bg-white/5'
                   }`}
                   title="Dashboard"
                 >
@@ -676,8 +694,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         onClick={() => selectTab(tabId)}
                         className={`w-full text-left px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                           activeTab === tabId
-                            ? 'bg-[#ECF3FF]/70 text-[#465FFF] font-semibold dark:bg-[#465FFF]/10 dark:text-[#7592FF]'
-                            : 'text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-white/5'
+                            ? 'bg-[#E6F0FC]/70 text-[#2C7BE5] font-semibold dark:bg-[#2C7BE5]/10 dark:text-[#66A3F2]'
+                            : 'text-gray-600 hover:bg-white/80 dark:text-gray-400 dark:hover:bg-white/5'
                         }`}
                       >
                         {label}
@@ -697,9 +715,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     }
                   }}
                   className={`w-full flex items-center ${compact ? 'justify-center px-2' : 'justify-between px-3'} py-2.5 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
-                    ['products', 'add-product', 'orders', 'invoices', 'billing', 'transactions'].includes(activeTab)
-                      ? 'bg-[#ECF3FF] text-[#465FFF] dark:bg-[#465FFF]/15 dark:text-[#7592FF]'
-                      : 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5'
+                    ['products', 'add-product', 'categories', 'coupons', 'reports', 'hero-banners', 'orders', 'invoices', 'billing', 'transactions'].includes(activeTab)
+                      ? 'bg-[#E6F0FC] text-[#2C7BE5] dark:bg-[#2C7BE5]/15 dark:text-[#66A3F2]'
+                      : 'text-gray-700 hover:bg-white/80 dark:text-gray-300 dark:hover:bg-white/5'
                   }`}
                   title="E-Commerce"
                 >
@@ -714,15 +732,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   )}
                 </button>
 
-                {!compact && (openMenuGroup === 'ecommerce' || ['products', 'add-product', 'orders', 'invoices', 'billing', 'transactions'].includes(activeTab)) && (
+                {!compact && (openMenuGroup === 'ecommerce' || ['products', 'add-product', 'categories', 'coupons', 'reports', 'hero-banners', 'orders', 'invoices', 'billing', 'transactions'].includes(activeTab)) && (
                   <div className="pl-9 pr-2 py-1 space-y-1">
                     <button
                       type="button"
                       onClick={() => selectTab('products')}
                       className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                         activeTab === 'products'
-                          ? 'bg-[#ECF3FF]/70 text-[#465FFF] font-semibold dark:bg-[#465FFF]/10 dark:text-[#7592FF]'
-                          : 'text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-white/5'
+                          ? 'bg-[#E6F0FC]/70 text-[#2C7BE5] font-semibold dark:bg-[#2C7BE5]/10 dark:text-[#66A3F2]'
+                          : 'text-gray-600 hover:bg-white/80 dark:text-gray-400 dark:hover:bg-white/5'
                       }`}
                     >
                       <span>Products ({products.length})</span>
@@ -732,19 +750,56 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       onClick={handleOpenCreateProduct}
                       className={`w-full text-left px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                         activeTab === 'add-product'
-                          ? 'bg-[#ECF3FF]/70 text-[#465FFF] font-semibold dark:bg-[#465FFF]/10 dark:text-[#7592FF]'
-                          : 'text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-white/5'
+                          ? 'bg-[#E6F0FC]/70 text-[#2C7BE5] font-semibold dark:bg-[#2C7BE5]/10 dark:text-[#66A3F2]'
+                          : 'text-gray-600 hover:bg-white/80 dark:text-gray-400 dark:hover:bg-white/5'
                       }`}
                     >
                       + Add Product
                     </button>
+                    {hasPermission('products.manage') && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => selectTab('categories')}
+                          className={`w-full text-left px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                            activeTab === 'categories'
+                              ? 'bg-[#E6F0FC]/70 text-[#2C7BE5] font-semibold dark:bg-[#2C7BE5]/10 dark:text-[#66A3F2]'
+                              : 'text-gray-600 hover:bg-white/80 dark:text-gray-400 dark:hover:bg-white/5'
+                          }`}
+                        >
+                          Categories
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => selectTab('coupons')}
+                          className={`w-full text-left px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                            activeTab === 'coupons'
+                              ? 'bg-[#E6F0FC]/70 text-[#2C7BE5] font-semibold dark:bg-[#2C7BE5]/10 dark:text-[#66A3F2]'
+                              : 'text-gray-600 hover:bg-white/80 dark:text-gray-400 dark:hover:bg-white/5'
+                          }`}
+                        >
+                          Coupons &amp; Discounts
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => selectTab('hero-banners')}
+                          className={`w-full text-left px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                            activeTab === 'hero-banners'
+                              ? 'bg-[#E6F0FC]/70 text-[#2C7BE5] font-semibold dark:bg-[#2C7BE5]/10 dark:text-[#66A3F2]'
+                              : 'text-gray-600 hover:bg-white/80 dark:text-gray-400 dark:hover:bg-white/5'
+                          }`}
+                        >
+                          Hero Banners
+                        </button>
+                      </>
+                    )}
                     <button
                       type="button"
                       onClick={() => selectTab('orders')}
                       className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                         activeTab === 'orders'
-                          ? 'bg-[#ECF3FF]/70 text-[#465FFF] font-semibold dark:bg-[#465FFF]/10 dark:text-[#7592FF]'
-                          : 'text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-white/5'
+                          ? 'bg-[#E6F0FC]/70 text-[#2C7BE5] font-semibold dark:bg-[#2C7BE5]/10 dark:text-[#66A3F2]'
+                          : 'text-gray-600 hover:bg-white/80 dark:text-gray-400 dark:hover:bg-white/5'
                       }`}
                     >
                       <span>Orders ({orders.length})</span>
@@ -754,8 +809,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       onClick={() => selectTab('invoices')}
                       className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                         activeTab === 'invoices'
-                          ? 'bg-[#ECF3FF]/70 text-[#465FFF] font-semibold dark:bg-[#465FFF]/10 dark:text-[#7592FF]'
-                          : 'text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-white/5'
+                          ? 'bg-[#E6F0FC]/70 text-[#2C7BE5] font-semibold dark:bg-[#2C7BE5]/10 dark:text-[#66A3F2]'
+                          : 'text-gray-600 hover:bg-white/80 dark:text-gray-400 dark:hover:bg-white/5'
                       }`}
                     >
                       <span>Invoices</span>
@@ -765,22 +820,77 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       onClick={() => selectTab('billing')}
                       className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                         activeTab === 'billing'
-                          ? 'bg-[#ECF3FF]/70 text-[#465FFF] font-semibold dark:bg-[#465FFF]/10 dark:text-[#7592FF]'
-                          : 'text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-white/5'
+                          ? 'bg-[#E6F0FC]/70 text-[#2C7BE5] font-semibold dark:bg-[#2C7BE5]/10 dark:text-[#66A3F2]'
+                          : 'text-gray-600 hover:bg-white/80 dark:text-gray-400 dark:hover:bg-white/5'
                       }`}
                     >
-                      <span>Billing &amp; EPS</span>
+                      <span>Payment Management</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => selectTab('reports')}
+                      className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                        activeTab === 'reports'
+                          ? 'bg-[#E6F0FC]/70 text-[#2C7BE5] font-semibold dark:bg-[#2C7BE5]/10 dark:text-[#66A3F2]'
+                          : 'text-gray-600 hover:bg-white/80 dark:text-gray-400 dark:hover:bg-white/5'
+                      }`}
+                    >
+                      <span>Sales Reports</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => selectTab('transactions')}
                       className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                         activeTab === 'transactions'
-                          ? 'bg-[#ECF3FF]/70 text-[#465FFF] font-semibold dark:bg-[#465FFF]/10 dark:text-[#7592FF]'
-                          : 'text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-white/5'
+                          ? 'bg-[#E6F0FC]/70 text-[#2C7BE5] font-semibold dark:bg-[#2C7BE5]/10 dark:text-[#66A3F2]'
+                          : 'text-gray-600 hover:bg-white/80 dark:text-gray-400 dark:hover:bg-white/5'
                       }`}
                     >
                       <span>Transactions</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => selectTab('shipping')}
+                      className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                        activeTab === 'shipping'
+                          ? 'bg-[#E6F0FC]/70 text-[#2C7BE5] font-semibold dark:bg-[#2C7BE5]/10 dark:text-[#66A3F2]'
+                          : 'text-gray-600 hover:bg-white/80 dark:text-gray-400 dark:hover:bg-white/5'
+                      }`}
+                    >
+                      <span>Shipping &amp; Couriers</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => selectTab('expenses')}
+                      className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                        activeTab === 'expenses'
+                          ? 'bg-[#E6F0FC]/70 text-[#2C7BE5] font-semibold dark:bg-[#2C7BE5]/10 dark:text-[#66A3F2]'
+                          : 'text-gray-600 hover:bg-white/80 dark:text-gray-400 dark:hover:bg-white/5'
+                      }`}
+                    >
+                      <span>Expenses &amp; P&amp;L</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => selectTab('reviews')}
+                      className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                        activeTab === 'reviews'
+                          ? 'bg-[#E6F0FC]/70 text-[#2C7BE5] font-semibold dark:bg-[#2C7BE5]/10 dark:text-[#66A3F2]'
+                          : 'text-gray-600 hover:bg-white/80 dark:text-gray-400 dark:hover:bg-white/5'
+                      }`}
+                    >
+                      <span>Reviews Moderation</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => selectTab('seo')}
+                      className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                        activeTab === 'seo'
+                          ? 'bg-[#E6F0FC]/70 text-[#2C7BE5] font-semibold dark:bg-[#2C7BE5]/10 dark:text-[#66A3F2]'
+                          : 'text-gray-600 hover:bg-white/80 dark:text-gray-400 dark:hover:bg-white/5'
+                      }`}
+                    >
+                      <span>SEO &amp; Search</span>
                     </button>
                   </div>
                 )}
@@ -791,8 +901,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   onClick={() => selectTab('customers')}
                   className={`w-full flex items-center ${compact ? 'justify-center px-2' : 'justify-between px-3'} py-2.5 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
                     activeTab === 'customers'
-                      ? 'bg-[#ECF3FF] text-[#465FFF] dark:bg-[#465FFF]/15 dark:text-[#7592FF]'
-                      : 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5'
+                      ? 'bg-[#E6F0FC] text-[#2C7BE5] dark:bg-[#2C7BE5]/15 dark:text-[#66A3F2]'
+                      : 'text-gray-700 hover:bg-white/80 dark:text-gray-300 dark:hover:bg-white/5'
                   }`}
                   title="Customers"
                 >
@@ -808,8 +918,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   onClick={() => selectTab('calendar')}
                   className={`w-full flex items-center ${compact ? 'justify-center px-2' : 'justify-between px-3'} py-2.5 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
                     activeTab === 'calendar'
-                      ? 'bg-[#ECF3FF] text-[#465FFF] dark:bg-[#465FFF]/15 dark:text-[#7592FF]'
-                      : 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5'
+                      ? 'bg-[#E6F0FC] text-[#2C7BE5] dark:bg-[#2C7BE5]/15 dark:text-[#66A3F2]'
+                      : 'text-gray-700 hover:bg-white/80 dark:text-gray-300 dark:hover:bg-white/5'
                   }`}
                   title="Calendar"
                 >
@@ -825,8 +935,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   onClick={() => selectTab('profile')}
                   className={`w-full flex items-center ${compact ? 'justify-center px-2' : 'justify-between px-3'} py-2.5 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
                     activeTab === 'profile'
-                      ? 'bg-[#ECF3FF] text-[#465FFF] dark:bg-[#465FFF]/15 dark:text-[#7592FF]'
-                      : 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5'
+                      ? 'bg-[#E6F0FC] text-[#2C7BE5] dark:bg-[#2C7BE5]/15 dark:text-[#66A3F2]'
+                      : 'text-gray-700 hover:bg-white/80 dark:text-gray-300 dark:hover:bg-white/5'
                   }`}
                   title="User Profile"
                 >
@@ -848,8 +958,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   }}
                   className={`w-full flex items-center ${compact ? 'justify-center px-2' : 'justify-between px-3'} py-2.5 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
                     activeTab === 'tasks' || activeTab === 'bids'
-                      ? 'bg-[#ECF3FF] text-[#465FFF] dark:bg-[#465FFF]/15 dark:text-[#7592FF]'
-                      : 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5'
+                      ? 'bg-[#E6F0FC] text-[#2C7BE5] dark:bg-[#2C7BE5]/15 dark:text-[#66A3F2]'
+                      : 'text-gray-700 hover:bg-white/80 dark:text-gray-300 dark:hover:bg-white/5'
                   }`}
                   title="Task & Offers"
                 >
@@ -871,8 +981,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       onClick={() => selectTab('tasks')}
                       className={`w-full text-left px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                         activeTab === 'tasks'
-                          ? 'bg-[#ECF3FF]/70 text-[#465FFF] font-semibold dark:bg-[#465FFF]/10 dark:text-[#7592FF]'
-                          : 'text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-white/5'
+                          ? 'bg-[#E6F0FC]/70 text-[#2C7BE5] font-semibold dark:bg-[#2C7BE5]/10 dark:text-[#66A3F2]'
+                          : 'text-gray-600 hover:bg-white/80 dark:text-gray-400 dark:hover:bg-white/5'
                       }`}
                     >
                       Kanban Board
@@ -882,8 +992,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       onClick={() => selectTab('bids')}
                       className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                         activeTab === 'bids'
-                          ? 'bg-[#ECF3FF]/70 text-[#465FFF] font-semibold dark:bg-[#465FFF]/10 dark:text-[#7592FF]'
-                          : 'text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-white/5'
+                          ? 'bg-[#E6F0FC]/70 text-[#2C7BE5] font-semibold dark:bg-[#2C7BE5]/10 dark:text-[#66A3F2]'
+                          : 'text-gray-600 hover:bg-white/80 dark:text-gray-400 dark:hover:bg-white/5'
                       }`}
                     >
                       <span>Bids &amp; Vouchers</span>
@@ -902,8 +1012,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   onClick={() => selectTab('inventory')}
                   className={`w-full flex items-center ${compact ? 'justify-center px-2' : 'justify-between px-3'} py-2.5 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
                     activeTab === 'inventory'
-                      ? 'bg-[#ECF3FF] text-[#465FFF] dark:bg-[#465FFF]/15 dark:text-[#7592FF]'
-                      : 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5'
+                      ? 'bg-[#E6F0FC] text-[#2C7BE5] dark:bg-[#2C7BE5]/15 dark:text-[#66A3F2]'
+                      : 'text-gray-700 hover:bg-white/80 dark:text-gray-300 dark:hover:bg-white/5'
                   }`}
                   title="Inventory Ledger"
                 >
@@ -919,8 +1029,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   onClick={() => selectTab('suppliers')}
                   className={`w-full flex items-center ${compact ? 'justify-center px-2' : 'justify-between px-3'} py-2.5 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
                     activeTab === 'suppliers'
-                      ? 'bg-[#ECF3FF] text-[#465FFF] dark:bg-[#465FFF]/15 dark:text-[#7592FF]'
-                      : 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5'
+                      ? 'bg-[#E6F0FC] text-[#2C7BE5] dark:bg-[#2C7BE5]/15 dark:text-[#66A3F2]'
+                      : 'text-gray-700 hover:bg-white/80 dark:text-gray-300 dark:hover:bg-white/5'
                   }`}
                   title="Suppliers & POs"
                 >
@@ -942,8 +1052,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   }}
                   className={`w-full flex items-center ${compact ? 'justify-center px-2' : 'justify-between px-3'} py-2.5 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
                     activeTab === 'forms-elements' || activeTab === 'forms-layouts'
-                      ? 'bg-[#ECF3FF] text-[#465FFF] dark:bg-[#465FFF]/15 dark:text-[#7592FF]'
-                      : 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5'
+                      ? 'bg-[#E6F0FC] text-[#2C7BE5] dark:bg-[#2C7BE5]/15 dark:text-[#66A3F2]'
+                      : 'text-gray-700 hover:bg-white/80 dark:text-gray-300 dark:hover:bg-white/5'
                   }`}
                   title="Forms"
                 >
@@ -965,8 +1075,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       onClick={() => selectTab('forms-elements')}
                       className={`w-full text-left px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                         activeTab === 'forms-elements'
-                          ? 'bg-[#ECF3FF]/70 text-[#465FFF] font-semibold dark:bg-[#465FFF]/10 dark:text-[#7592FF]'
-                          : 'text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-white/5'
+                          ? 'bg-[#E6F0FC]/70 text-[#2C7BE5] font-semibold dark:bg-[#2C7BE5]/10 dark:text-[#66A3F2]'
+                          : 'text-gray-600 hover:bg-white/80 dark:text-gray-400 dark:hover:bg-white/5'
                       }`}
                     >
                       Form Elements
@@ -976,8 +1086,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       onClick={() => selectTab('forms-layouts')}
                       className={`w-full text-left px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                         activeTab === 'forms-layouts'
-                          ? 'bg-[#ECF3FF]/70 text-[#465FFF] font-semibold dark:bg-[#465FFF]/10 dark:text-[#7592FF]'
-                          : 'text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-white/5'
+                          ? 'bg-[#E6F0FC]/70 text-[#2C7BE5] font-semibold dark:bg-[#2C7BE5]/10 dark:text-[#66A3F2]'
+                          : 'text-gray-600 hover:bg-white/80 dark:text-gray-400 dark:hover:bg-white/5'
                       }`}
                     >
                       Form Layouts
@@ -997,8 +1107,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   }}
                   className={`w-full flex items-center ${compact ? 'justify-center px-2' : 'justify-between px-3'} py-2.5 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
                     activeTab === 'tables-basic' || activeTab === 'tables-data'
-                      ? 'bg-[#ECF3FF] text-[#465FFF] dark:bg-[#465FFF]/15 dark:text-[#7592FF]'
-                      : 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5'
+                      ? 'bg-[#E6F0FC] text-[#2C7BE5] dark:bg-[#2C7BE5]/15 dark:text-[#66A3F2]'
+                      : 'text-gray-700 hover:bg-white/80 dark:text-gray-300 dark:hover:bg-white/5'
                   }`}
                   title="Tables"
                 >
@@ -1020,8 +1130,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       onClick={() => selectTab('tables-basic')}
                       className={`w-full text-left px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                         activeTab === 'tables-basic'
-                          ? 'bg-[#ECF3FF]/70 text-[#465FFF] font-semibold dark:bg-[#465FFF]/10 dark:text-[#7592FF]'
-                          : 'text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-white/5'
+                          ? 'bg-[#E6F0FC]/70 text-[#2C7BE5] font-semibold dark:bg-[#2C7BE5]/10 dark:text-[#66A3F2]'
+                          : 'text-gray-600 hover:bg-white/80 dark:text-gray-400 dark:hover:bg-white/5'
                       }`}
                     >
                       Basic Tables
@@ -1031,8 +1141,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       onClick={() => selectTab('tables-data')}
                       className={`w-full text-left px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                         activeTab === 'tables-data'
-                          ? 'bg-[#ECF3FF]/70 text-[#465FFF] font-semibold dark:bg-[#465FFF]/10 dark:text-[#7592FF]'
-                          : 'text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-white/5'
+                          ? 'bg-[#E6F0FC]/70 text-[#2C7BE5] font-semibold dark:bg-[#2C7BE5]/10 dark:text-[#66A3F2]'
+                          : 'text-gray-600 hover:bg-white/80 dark:text-gray-400 dark:hover:bg-white/5'
                       }`}
                     >
                       Data Tables
@@ -1051,9 +1161,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     }
                   }}
                   className={`w-full flex items-center ${compact ? 'justify-center px-2' : 'justify-between px-3'} py-2.5 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
-                    ['page-files', 'page-settings', 'page-pricing', 'page-faq', 'page-integrations', 'page-apikeys'].includes(activeTab)
-                      ? 'bg-[#ECF3FF] text-[#465FFF] dark:bg-[#465FFF]/15 dark:text-[#7592FF]'
-                      : 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5'
+                    ['page-files', 'page-settings', 'page-print-setup', 'page-pricing', 'page-faq', 'page-integrations', 'page-apikeys'].includes(activeTab)
+                      ? 'bg-[#E6F0FC] text-[#2C7BE5] dark:bg-[#2C7BE5]/15 dark:text-[#66A3F2]'
+                      : 'text-gray-700 hover:bg-white/80 dark:text-gray-300 dark:hover:bg-white/5'
                   }`}
                   title="Pages"
                 >
@@ -1068,11 +1178,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   )}
                 </button>
 
-                {!compact && (openMenuGroup === 'pages' || ['page-files', 'page-settings', 'page-pricing', 'page-faq', 'page-integrations', 'page-apikeys'].includes(activeTab)) && (
+                {!compact && (openMenuGroup === 'pages' || ['page-files', 'page-settings', 'page-print-setup', 'page-pricing', 'page-faq', 'page-integrations', 'page-apikeys'].includes(activeTab)) && (
                   <div className="pl-9 pr-2 py-1 space-y-1">
                     {([
                       ['page-files', 'File Manager'],
                       ['page-settings', 'Settings'],
+                      ['page-print-setup', 'Print Setup'],
                       ['page-pricing', 'Pricing Tables'],
                       ['page-faq', 'FAQs'],
                       ['page-integrations', 'Integrations'],
@@ -1084,8 +1195,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         onClick={() => selectTab(tabId)}
                         className={`w-full text-left px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                           activeTab === tabId
-                            ? 'bg-[#ECF3FF]/70 text-[#465FFF] font-semibold dark:bg-[#465FFF]/10 dark:text-[#7592FF]'
-                            : 'text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-white/5'
+                            ? 'bg-[#E6F0FC]/70 text-[#2C7BE5] font-semibold dark:bg-[#2C7BE5]/10 dark:text-[#66A3F2]'
+                            : 'text-gray-600 hover:bg-white/80 dark:text-gray-400 dark:hover:bg-white/5'
                         }`}
                       >
                         {label}
@@ -1109,8 +1220,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   onClick={() => selectTab('support-chat')}
                   className={`w-full flex items-center ${compact ? 'justify-center px-2' : 'justify-between px-3'} py-2.5 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
                     activeTab === 'support-chat'
-                      ? 'bg-[#ECF3FF] text-[#465FFF] dark:bg-[#465FFF]/15 dark:text-[#7592FF]'
-                      : 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5'
+                      ? 'bg-[#E6F0FC] text-[#2C7BE5] dark:bg-[#2C7BE5]/15 dark:text-[#66A3F2]'
+                      : 'text-gray-700 hover:bg-white/80 dark:text-gray-300 dark:hover:bg-white/5'
                   }`}
                   title="Messages / Chat"
                 >
@@ -1124,8 +1235,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   onClick={() => selectTab('support-tickets')}
                   className={`w-full flex items-center ${compact ? 'justify-center px-2' : 'justify-between px-3'} py-2.5 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
                     activeTab === 'support-tickets'
-                      ? 'bg-[#ECF3FF] text-[#465FFF] dark:bg-[#465FFF]/15 dark:text-[#7592FF]'
-                      : 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5'
+                      ? 'bg-[#E6F0FC] text-[#2C7BE5] dark:bg-[#2C7BE5]/15 dark:text-[#66A3F2]'
+                      : 'text-gray-700 hover:bg-white/80 dark:text-gray-300 dark:hover:bg-white/5'
                   }`}
                   title="Support Tickets"
                 >
@@ -1139,8 +1250,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   onClick={() => selectTab('support-email')}
                   className={`w-full flex items-center ${compact ? 'justify-center px-2' : 'justify-between px-3'} py-2.5 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
                     activeTab === 'support-email'
-                      ? 'bg-[#ECF3FF] text-[#465FFF] dark:bg-[#465FFF]/15 dark:text-[#7592FF]'
-                      : 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5'
+                      ? 'bg-[#E6F0FC] text-[#2C7BE5] dark:bg-[#2C7BE5]/15 dark:text-[#66A3F2]'
+                      : 'text-gray-700 hover:bg-white/80 dark:text-gray-300 dark:hover:bg-white/5'
                   }`}
                   title="Email Inbox"
                 >
@@ -1171,8 +1282,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   }}
                   className={`w-full flex items-center ${compact ? 'justify-center px-2' : 'justify-between px-3'} py-2.5 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
                     ['charts-line', 'charts-bar', 'charts-pie'].includes(activeTab)
-                      ? 'bg-[#ECF3FF] text-[#465FFF] dark:bg-[#465FFF]/15 dark:text-[#7592FF]'
-                      : 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5'
+                      ? 'bg-[#E6F0FC] text-[#2C7BE5] dark:bg-[#2C7BE5]/15 dark:text-[#66A3F2]'
+                      : 'text-gray-700 hover:bg-white/80 dark:text-gray-300 dark:hover:bg-white/5'
                   }`}
                   title="Charts"
                 >
@@ -1200,8 +1311,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         onClick={() => selectTab(tabId)}
                         className={`w-full text-left px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                           activeTab === tabId
-                            ? 'bg-[#ECF3FF]/70 text-[#465FFF] font-semibold dark:bg-[#465FFF]/10 dark:text-[#7592FF]'
-                            : 'text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-white/5'
+                            ? 'bg-[#E6F0FC]/70 text-[#2C7BE5] font-semibold dark:bg-[#2C7BE5]/10 dark:text-[#66A3F2]'
+                            : 'text-gray-600 hover:bg-white/80 dark:text-gray-400 dark:hover:bg-white/5'
                         }`}
                       >
                         {label}
@@ -1215,8 +1326,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   onClick={() => selectTab('ui-elements')}
                   className={`w-full flex items-center ${compact ? 'justify-center px-2' : 'justify-between px-3'} py-2.5 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
                     activeTab === 'ui-elements'
-                      ? 'bg-[#ECF3FF] text-[#465FFF] dark:bg-[#465FFF]/15 dark:text-[#7592FF]'
-                      : 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5'
+                      ? 'bg-[#E6F0FC] text-[#2C7BE5] dark:bg-[#2C7BE5]/15 dark:text-[#66A3F2]'
+                      : 'text-gray-700 hover:bg-white/80 dark:text-gray-300 dark:hover:bg-white/5'
                   }`}
                   title="UI Elements"
                 >
@@ -1255,8 +1366,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         onClick={() => selectTab('users-all')}
                         className={`w-full flex items-center ${compact ? 'justify-center px-2' : 'justify-between px-3'} py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                           activeTab === 'users-all'
-                            ? 'bg-[#ECF3FF] text-[#465FFF] dark:bg-[#465FFF]/15 dark:text-[#7592FF]'
-                            : 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5'
+                            ? 'bg-[#E6F0FC] text-[#2C7BE5] dark:bg-[#2C7BE5]/15 dark:text-[#66A3F2]'
+                            : 'text-gray-700 hover:bg-white/80 dark:text-gray-300 dark:hover:bg-white/5'
                         }`}
                         title="User Management"
                       >
@@ -1271,8 +1382,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         onClick={() => selectTab('users-admins')}
                         className={`w-full flex items-center ${compact ? 'justify-center px-2' : 'justify-between px-3'} py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                           activeTab === 'users-admins'
-                            ? 'bg-[#ECF3FF] text-[#465FFF] dark:bg-[#465FFF]/15 dark:text-[#7592FF]'
-                            : 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5'
+                            ? 'bg-[#E6F0FC] text-[#2C7BE5] dark:bg-[#2C7BE5]/15 dark:text-[#66A3F2]'
+                            : 'text-gray-700 hover:bg-white/80 dark:text-gray-300 dark:hover:bg-white/5'
                         }`}
                         title="Administrator Management"
                       >
@@ -1287,8 +1398,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         onClick={() => selectTab('users-staff')}
                         className={`w-full flex items-center ${compact ? 'justify-center px-2' : 'justify-between px-3'} py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                           activeTab === 'users-staff'
-                            ? 'bg-[#ECF3FF] text-[#465FFF] dark:bg-[#465FFF]/15 dark:text-[#7592FF]'
-                            : 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5'
+                            ? 'bg-[#E6F0FC] text-[#2C7BE5] dark:bg-[#2C7BE5]/15 dark:text-[#66A3F2]'
+                            : 'text-gray-700 hover:bg-white/80 dark:text-gray-300 dark:hover:bg-white/5'
                         }`}
                         title="Staff Management"
                       >
@@ -1303,8 +1414,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         onClick={() => selectTab('users-customers')}
                         className={`w-full flex items-center ${compact ? 'justify-center px-2' : 'justify-between px-3'} py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                           activeTab === 'users-customers'
-                            ? 'bg-[#ECF3FF] text-[#465FFF] dark:bg-[#465FFF]/15 dark:text-[#7592FF]'
-                            : 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5'
+                            ? 'bg-[#E6F0FC] text-[#2C7BE5] dark:bg-[#2C7BE5]/15 dark:text-[#66A3F2]'
+                            : 'text-gray-700 hover:bg-white/80 dark:text-gray-300 dark:hover:bg-white/5'
                         }`}
                         title="Customer Accounts"
                       >
@@ -1322,8 +1433,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       onClick={() => selectTab('roles')}
                       className={`w-full flex items-center ${compact ? 'justify-center px-2' : 'justify-between px-3'} py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                         activeTab === 'roles'
-                          ? 'bg-[#ECF3FF] text-[#465FFF] dark:bg-[#465FFF]/15 dark:text-[#7592FF]'
-                          : 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5'
+                          ? 'bg-[#E6F0FC] text-[#2C7BE5] dark:bg-[#2C7BE5]/15 dark:text-[#66A3F2]'
+                          : 'text-gray-700 hover:bg-white/80 dark:text-gray-300 dark:hover:bg-white/5'
                       }`}
                       title="Role Management"
                     >
@@ -1340,8 +1451,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       onClick={() => selectTab('permissions')}
                       className={`w-full flex items-center ${compact ? 'justify-center px-2' : 'justify-between px-3'} py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                         activeTab === 'permissions'
-                          ? 'bg-[#ECF3FF] text-[#465FFF] dark:bg-[#465FFF]/15 dark:text-[#7592FF]'
-                          : 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5'
+                          ? 'bg-[#E6F0FC] text-[#2C7BE5] dark:bg-[#2C7BE5]/15 dark:text-[#66A3F2]'
+                          : 'text-gray-700 hover:bg-white/80 dark:text-gray-300 dark:hover:bg-white/5'
                       }`}
                       title="Permission Management"
                     >
@@ -1359,8 +1470,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         onClick={() => selectTab('sessions')}
                         className={`w-full flex items-center ${compact ? 'justify-center px-2' : 'justify-between px-3'} py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                           activeTab === 'sessions'
-                            ? 'bg-[#ECF3FF] text-[#465FFF] dark:bg-[#465FFF]/15 dark:text-[#7592FF]'
-                            : 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5'
+                            ? 'bg-[#E6F0FC] text-[#2C7BE5] dark:bg-[#2C7BE5]/15 dark:text-[#66A3F2]'
+                            : 'text-gray-700 hover:bg-white/80 dark:text-gray-300 dark:hover:bg-white/5'
                         }`}
                         title="Active Sessions"
                       >
@@ -1375,8 +1486,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         onClick={() => selectTab('security-events')}
                         className={`w-full flex items-center ${compact ? 'justify-center px-2' : 'justify-between px-3'} py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                           activeTab === 'security-events'
-                            ? 'bg-[#ECF3FF] text-[#465FFF] dark:bg-[#465FFF]/15 dark:text-[#7592FF]'
-                            : 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5'
+                            ? 'bg-[#E6F0FC] text-[#2C7BE5] dark:bg-[#2C7BE5]/15 dark:text-[#66A3F2]'
+                            : 'text-gray-700 hover:bg-white/80 dark:text-gray-300 dark:hover:bg-white/5'
                         }`}
                         title="Security Events"
                       >
@@ -1394,8 +1505,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       onClick={() => selectTab('login-history')}
                       className={`w-full flex items-center ${compact ? 'justify-center px-2' : 'justify-between px-3'} py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                         activeTab === 'login-history'
-                          ? 'bg-[#ECF3FF] text-[#465FFF] dark:bg-[#465FFF]/15 dark:text-[#7592FF]'
-                          : 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5'
+                          ? 'bg-[#E6F0FC] text-[#2C7BE5] dark:bg-[#2C7BE5]/15 dark:text-[#66A3F2]'
+                          : 'text-gray-700 hover:bg-white/80 dark:text-gray-300 dark:hover:bg-white/5'
                       }`}
                       title="Login History"
                     >
@@ -1412,8 +1523,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       onClick={() => selectTab('security-settings')}
                       className={`w-full flex items-center ${compact ? 'justify-center px-2' : 'justify-between px-3'} py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                         activeTab === 'security-settings'
-                          ? 'bg-[#ECF3FF] text-[#465FFF] dark:bg-[#465FFF]/15 dark:text-[#7592FF]'
-                          : 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5'
+                          ? 'bg-[#E6F0FC] text-[#2C7BE5] dark:bg-[#2C7BE5]/15 dark:text-[#66A3F2]'
+                          : 'text-gray-700 hover:bg-white/80 dark:text-gray-300 dark:hover:bg-white/5'
                       }`}
                       title="Security Settings"
                     >
@@ -1430,8 +1541,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       onClick={() => selectTab('admin-password')}
                       className={`w-full flex items-center ${compact ? 'justify-center px-2' : 'justify-between px-3'} py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                         activeTab === 'admin-password'
-                          ? 'bg-[#ECF3FF] text-[#465FFF] dark:bg-[#465FFF]/15 dark:text-[#7592FF]'
-                          : 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5'
+                          ? 'bg-[#E6F0FC] text-[#2C7BE5] dark:bg-[#2C7BE5]/15 dark:text-[#66A3F2]'
+                          : 'text-gray-700 hover:bg-white/80 dark:text-gray-300 dark:hover:bg-white/5'
                       }`}
                       title="Admin Password & Reset"
                     >
@@ -1460,8 +1571,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     onClick={() => selectTab('audit')}
                     className={`w-full flex items-center ${compact ? 'justify-center px-2' : 'justify-between px-3'} py-2.5 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
                       activeTab === 'audit'
-                        ? 'bg-[#ECF3FF] text-[#465FFF] dark:bg-[#465FFF]/15 dark:text-[#7592FF]'
-                        : 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5'
+                        ? 'bg-[#E6F0FC] text-[#2C7BE5] dark:bg-[#2C7BE5]/15 dark:text-[#66A3F2]'
+                        : 'text-gray-700 hover:bg-white/80 dark:text-gray-300 dark:hover:bg-white/5'
                     }`}
                     title="Audit Logs"
                   >
@@ -1478,8 +1589,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     onClick={() => selectTab('database-backup')}
                     className={`w-full flex items-center ${compact ? 'justify-center px-2' : 'justify-between px-3'} py-2.5 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
                       activeTab === 'database-backup'
-                        ? 'bg-[#ECF3FF] text-[#465FFF] dark:bg-[#465FFF]/15 dark:text-[#7592FF]'
-                        : 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5'
+                        ? 'bg-[#E6F0FC] text-[#2C7BE5] dark:bg-[#2C7BE5]/15 dark:text-[#66A3F2]'
+                        : 'text-gray-700 hover:bg-white/80 dark:text-gray-300 dark:hover:bg-white/5'
                     }`}
                     title="Backup & Restore"
                   >
@@ -1493,7 +1604,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <button
                   type="button"
                   onClick={onClose}
-                  className={`w-full flex items-center ${compact ? 'justify-center px-2' : 'justify-between px-3'} py-2.5 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5 transition-colors cursor-pointer`}
+                  className={`w-full flex items-center ${compact ? 'justify-center px-2' : 'justify-between px-3'} py-2.5 rounded-lg text-sm font-medium text-gray-700 hover:bg-white/80 dark:text-gray-300 dark:hover:bg-white/5 transition-colors cursor-pointer`}
                   title="Back to Storefront"
                 >
                   <span className="flex items-center gap-3 min-w-0">
@@ -1537,7 +1648,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <button
                 type="button"
                 onClick={runManualBackup}
-                className="mt-3 w-full py-2 px-3 rounded-lg bg-[#465FFF] hover:bg-[#3641F5] text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                className="mt-3 w-full py-2 px-3 rounded-lg bg-[#2C7BE5] hover:bg-[#2769B8] text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
               >
                 Export Snapshot
               </button>
@@ -1549,12 +1660,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   };
 
   return (
-    <div className={`fixed inset-0 z-50 flex ${isDark ? 'dark' : ''}`}>
-      <div className="flex w-full h-full bg-[#F9FAFB] text-gray-900 dark:bg-gray-950 dark:text-gray-100 overflow-hidden">
-        {/* Desktop Sidebar */}
+    <div className={`fixed inset-0 z-50 flex print:static print:block print:h-auto ${isDark ? 'dark' : ''}`}>
+      <div className="flex w-full h-full bg-[#EDF2F9] text-[#344050] dark:bg-[#0B1727] dark:text-[#D8E2EF] overflow-hidden print:block print:h-auto print:overflow-visible print:bg-white">
+        {/* Desktop Sidebar (Falcon Ice-Slate / Deep Navy Rail) */}
         <aside
-          className={`hidden lg:flex flex-col shrink-0 bg-white border-r border-gray-200 dark:bg-gray-900 dark:border-gray-800 transition-all duration-200 ${
-            isSidebarCollapsed ? 'w-[78px]' : 'w-[260px]'
+          className={`hidden lg:flex print:hidden flex-col shrink-0 bg-[#EDF2F9] border-r border-[#D8E2EF] dark:bg-[#0B1727] dark:border-[#1E2C3E] transition-all duration-200 ${
+            isSidebarCollapsed ? 'w-[74px]' : 'w-[252px]'
           }`}
         >
           {renderSidebarContent(false)}
@@ -1562,21 +1673,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
         {/* Mobile Off-Canvas Sidebar */}
         {isMobileSidebarOpen && (
-          <div className="fixed inset-0 z-60 flex lg:hidden">
+          <div className="fixed inset-0 z-60 flex lg:hidden print:hidden">
             <div
-              className="fixed inset-0 bg-gray-950/60 backdrop-blur-xs"
+              className="fixed inset-0 bg-[#0B1727]/60 backdrop-blur-xs"
               onClick={() => setIsMobileSidebarOpen(false)}
             />
-            <aside className="relative z-10 w-[270px] max-w-[85vw] h-full bg-white border-r border-gray-200 dark:bg-gray-900 dark:border-gray-800 shadow-2xl">
+            <aside className="relative z-10 w-[264px] max-w-[85vw] h-full bg-[#EDF2F9] border-r border-[#D8E2EF] dark:bg-[#0B1727] dark:border-[#1E2C3E] shadow-2xl">
               {renderSidebarContent(true)}
             </aside>
           </div>
         )}
 
         {/* Main Workspace Area */}
-        <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
-          {/* Top Application Header */}
-          <header className="sticky top-0 z-30 h-[70px] bg-white border-b border-gray-200 dark:bg-gray-900 dark:border-gray-800 px-4 sm:px-6 flex items-center justify-between gap-4 shrink-0">
+        <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden print:block print:h-auto print:overflow-visible">
+          {/* Top Application Header (Falcon Seamless Topbar) */}
+          <header className="sticky top-0 z-30 h-[64px] bg-[#EDF2F9]/95 backdrop-blur-xs border-b border-[#D8E2EF] dark:bg-[#0B1727]/95 dark:border-[#1E2C3E] px-4 sm:px-6 flex items-center justify-between gap-4 shrink-0 print:hidden">
             {/* Left: Sidebar Toggle + Command Search */}
             <div className="flex items-center gap-3 flex-1 min-w-0">
               <button
@@ -1588,24 +1699,24 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     setIsSidebarCollapsed((p) => !p);
                   }
                 }}
-                className="w-10 h-10 rounded-lg border border-gray-200 dark:border-gray-800 flex items-center justify-center text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800 transition-colors cursor-pointer shrink-0"
+                className="w-9 h-9 rounded-full flex items-center justify-center text-[#5E6E82] hover:bg-white hover:text-[#2C7BE5] dark:text-[#9DA9BB] dark:hover:bg-[#121E2D] dark:hover:text-white transition-colors cursor-pointer shrink-0"
                 aria-label="Toggle sidebar"
               >
                 <Menu className="w-5 h-5" />
               </button>
 
-              {/* Command Search Bar */}
+              {/* Command Search Bar (Falcon Pill Search Input) */}
               <div className="relative flex-1 max-w-md hidden sm:block">
-                <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Search className="w-4 h-4 text-[#748194] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   ref={searchInputRef}
                   type="text"
                   value={globalSearch}
                   onChange={(e) => setGlobalSearch(e.target.value)}
                   placeholder="Search products, orders, SKUs..."
-                  className="w-full h-10 pl-10 pr-14 rounded-lg border border-gray-200 bg-transparent text-xs text-gray-800 placeholder:text-gray-400 focus:outline-none focus:border-[#465FFF] dark:border-gray-800 dark:bg-white/[0.03] dark:text-white/90"
+                  className="w-full h-9 pl-10 pr-14 rounded-full border border-[#D8E2EF] bg-white text-xs text-[#344050] placeholder:text-[#9DA9BB] focus:outline-none focus:border-[#2C7BE5] focus:ring-2 focus:ring-[#2C7BE5]/15 dark:border-[#232E3C] dark:bg-[#121E2D] dark:text-[#D8E2EF]"
                 />
-                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded border border-gray-200 bg-gray-50 text-[10px] font-mono-num text-gray-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400 pointer-events-none">
+                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded bg-[#EDF2F9] text-[10px] font-mono-num text-[#5E6E82] dark:bg-[#0B1727] dark:text-[#9DA9BB] pointer-events-none">
                   ⌘K
                 </span>
 
@@ -1636,7 +1747,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 <span className="font-medium text-gray-800 dark:text-gray-200">
                                   {label}
                                 </span>
-                                <span className="text-[11px] text-[#465FFF] shrink-0 ml-2">Jump</span>
+                                <span className="text-[11px] text-[#2C7BE5] shrink-0 ml-2">Jump</span>
                               </button>
                             ))}
                           </div>
@@ -1762,7 +1873,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <button
                         type="button"
                         onClick={markAllAsRead}
-                        className="text-xs font-medium text-[#465FFF] hover:underline cursor-pointer"
+                        className="text-xs font-medium text-[#2C7BE5] hover:underline cursor-pointer"
                       >
                         Mark all read
                       </button>
@@ -1832,7 +1943,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
                         {currentUser?.email || 'faruk017@gmail.com'}
                       </p>
-                      <p className="text-[11px] font-mono text-[#465FFF] mt-1 capitalize">
+                      <p className="text-[11px] font-mono text-[#2C7BE5] mt-1 capitalize">
                         Role: {currentUser?.role?.replace('_', ' ') || 'superadmin'}
                       </p>
                     </div>
@@ -1926,17 +2037,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   value={globalSearch}
                   onChange={(e) => setGlobalSearch(e.target.value)}
                   placeholder="Search products, orders, SKUs..."
-                  className="w-full h-10 pl-9 pr-3 rounded-lg border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 text-xs text-gray-900 dark:text-white focus:outline-none focus:border-[#465FFF]"
+                  className="w-full h-10 pl-9 pr-3 rounded-lg border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 text-xs text-gray-900 dark:text-white focus:outline-none focus:border-[#2C7BE5]"
                 />
               </div>
             </div>
           )}
 
           {/* Main Scrollable Viewport */}
-          <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
-            <div className="mx-auto max-w-[1440px] space-y-6">
-              {/* Contextual Page Header & Breadcrumb (TailAdmin style) */}
-              {activeTab !== 'add-product' && (
+          <main className="flex-1 overflow-y-auto p-4 sm:p-5 lg:p-6 print:overflow-visible print:p-0">
+            <div className="mx-auto max-w-[1440px] space-y-5">
+              {/* Contextual Page Header & Breadcrumb (hidden on add-product & analytics where Falcon banner leads) */}
+              {activeTab !== 'add-product' && activeTab !== 'analytics' && (
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h1 className="text-xl font-bold text-gray-900 dark:text-white">
@@ -1959,14 +2070,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                   {/* Quick Action Strip */}
                   <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={handleOpenCreateProduct}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#465FFF] hover:bg-[#3641F5] text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                    >
-                      <Plus className="w-4 h-4" />
-                      <span>Add Product</span>
-                    </button>
                     <button
                       type="button"
                       onClick={onClose}
@@ -2094,7 +2197,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
               {/* TAILADMIN SUPPORT & COLLABORATION APPS */}
               {activeTab === 'support-chat' && <SupportChatView />}
-              {activeTab === 'support-tickets' && <SupportTicketsView />}
+              {activeTab === 'support-tickets' && (
+                <div className="space-y-6">
+                  <SupportMessagesPanel />
+                  <ReturnRequestsPanel />
+                  <SupportTicketsView />
+                </div>
+              )}
               {activeTab === 'support-email' && <EmailInboxView />}
               {activeTab === 'page-files' && (
                 <FileManagerView
@@ -2138,7 +2247,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 />
               )}
               {activeTab === 'ui-elements' && <UiElementsShowcaseView />}
-              {activeTab === 'page-settings' && <SettingsPageView />}
+              {activeTab === 'page-settings' && <WebsiteSettingsView />}
+              {activeTab === 'page-print-setup' && <PrintSetupView />}
+              {activeTab === 'expenses' && <ExpensesProfitLossView />}
+              {activeTab === 'shipping' && <ShippingCourierView />}
+              {activeTab === 'reviews' && <ReviewsModerationView />}
+              {activeTab === 'seo' && <SeoSettingsView />}
               {activeTab === 'page-pricing' && <PricingPageView />}
               {activeTab === 'page-faq' && <FaqPageView />}
               {activeTab === 'page-integrations' && <IntegrationsPageView />}
@@ -2157,278 +2271,35 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               {activeTab === 'security-settings' && <SecurityOperationsView section="security-settings" />}
               {activeTab === 'admin-password' && <AdminPasswordCenterView />}
 
-              {/* VIEW 1: TAILADMIN ECOMMERCE OVERVIEW */}
+              {/* VIEW 1: FALCON v3.26.0 E-COMMERCE OVERVIEW */}
               {activeTab === 'analytics' && (
-                <div className="grid grid-cols-12 gap-4 sm:gap-6">
-                  {/* Left 7 Cols: 2 KPI Cards + Monthly Sales Chart */}
-                  <div className="col-span-12 xl:col-span-7 space-y-4 sm:space-y-6">
-                    {/* 2 KPI Cards */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
-                      {/* Customers Card */}
-                      <div className="rounded-2xl border border-gray-200 bg-white p-5 sm:p-6 dark:border-gray-800 dark:bg-white/[0.03]">
-                        <div className="flex items-center justify-center w-12 h-12 rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-white/90">
-                          <Users className="w-6 h-6" />
-                        </div>
-                        <div className="flex items-end justify-between mt-5 gap-2">
-                          <div>
-                            <span className="text-sm text-gray-500 dark:text-gray-400">
-                              Customers
-                            </span>
-                            <h4 className="mt-1.5 text-2xl sm:text-3xl font-bold font-mono-num text-gray-800 dark:text-white/90">
-                              {(3780 + orders.length).toLocaleString()}
-                            </h4>
-                            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400 font-mono-num">
-                              Net Sales: ৳{financialSummary.netSales.toLocaleString()}
-                            </p>
-                          </div>
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400 whitespace-nowrap shrink-0">
-                            <ArrowUp className="w-3 h-3" />
-                            11.01%
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Orders Card */}
-                      <div className="rounded-2xl border border-gray-200 bg-white p-5 sm:p-6 dark:border-gray-800 dark:bg-white/[0.03]">
-                        <div className="flex items-center justify-center w-12 h-12 rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-white/90">
-                          <Package className="w-6 h-6" />
-                        </div>
-                        <div className="flex items-end justify-between mt-5 gap-2">
-                          <div>
-                            <span className="text-sm text-gray-500 dark:text-gray-400">
-                              Orders
-                            </span>
-                            <h4 className="mt-1.5 text-2xl sm:text-3xl font-bold font-mono-num text-gray-800 dark:text-white/90">
-                              {(5357 + orders.length).toLocaleString()}
-                            </h4>
-                            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400 font-mono-num">
-                              Active Queue: {orders.length} · Low Stock: {financialSummary.lowStockItemsCount}
-                            </p>
-                          </div>
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400 whitespace-nowrap shrink-0">
-                            <ArrowUp className="w-3 h-3" />
-                            9.05%
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Monthly Sales Bar Chart */}
-                    <MonthlySalesChart
-                      onOpenFinance={() => selectTab('finance')}
-                      onExportCsv={() =>
-                        downloadCsvFile(
-                          exportSalesCsv(),
-                          `TheSteps_Sales_Orders_${new Date().toISOString().split('T')[0]}.csv`
-                        )
-                      }
-                    />
-                  </div>
-
-                  {/* Right 5 Cols: Monthly Target Radial Gauge */}
-                  <div className="col-span-12 xl:col-span-5">
-                    <MonthlyTargetGauge
-                      netSales={financialSummary.netSales}
-                      grossSales={financialSummary.grossSales}
-                      netProfit={financialSummary.netProfit}
-                      onOpenFinance={() => selectTab('finance')}
-                      onRunBackup={runManualBackup}
-                    />
-                  </div>
-
-                  {/* Full Width Row: Statistics Area Chart */}
-                  <div className="col-span-12">
-                    <StatisticsAreaChart
-                      dateRange={dateRange}
-                      onChangeDateRange={setDateRange}
-                    />
-                  </div>
-
-                  {/* Bottom Left 5 Cols: Customers Demographic */}
-                  <div className="col-span-12 xl:col-span-5">
-                    <BangladeshDemographicCard
-                      orders={orders}
-                      onViewOrders={() => selectTab('orders')}
-                    />
-                  </div>
-
-                  {/* Bottom Right 7 Cols: Recent Orders Table */}
-                  <div className="col-span-12 xl:col-span-7">
-                    <div className="rounded-2xl border border-gray-200 bg-white px-4 pb-4 pt-5 dark:border-gray-800 dark:bg-white/[0.03] sm:px-6 h-full flex flex-col justify-between">
-                      <div>
-                        <div className="flex flex-col gap-3 mb-4 sm:flex-row sm:items-center sm:justify-between">
-                          <h3 className="text-lg font-semibold text-gray-800 dark:text-white/90">
-                            Recent Orders
-                          </h3>
-
-                          <div className="flex items-center gap-2.5 relative">
-                            <button
-                              type="button"
-                              onClick={() => setIsRecentFilterOpen((p) => !p)}
-                              className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-white/[0.05] cursor-pointer whitespace-nowrap"
-                            >
-                              <SlidersHorizontal className="w-3.5 h-3.5" />
-                              <span>
-                                {recentOrderFilter === 'all'
-                                  ? 'Filter'
-                                  : recentOrderFilter.replace('_', ' ')}
-                              </span>
-                            </button>
-
-                            {isRecentFilterOpen && (
-                              <div
-                                onMouseLeave={() => setIsRecentFilterOpen(false)}
-                                className="absolute right-20 top-10 w-44 rounded-xl border border-gray-200 bg-white p-1.5 shadow-xl z-20 dark:border-gray-700 dark:bg-gray-900"
-                              >
-                                {(['all', 'delivered', 'processing', 'shipped', 'paid', 'pending_payment', 'cancelled'] as const).map(
-                                  (statusKey) => (
-                                    <button
-                                      key={statusKey}
-                                      type="button"
-                                      onClick={() => {
-                                        setRecentOrderFilter(statusKey);
-                                        setIsRecentFilterOpen(false);
-                                      }}
-                                      className={`w-full text-left px-3 py-1.5 rounded-lg text-xs capitalize cursor-pointer ${
-                                        recentOrderFilter === statusKey
-                                          ? 'bg-[#ECF3FF] text-[#465FFF] font-semibold dark:bg-[#465FFF]/15'
-                                          : 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800'
-                                      }`}
-                                    >
-                                      {statusKey.replace('_', ' ')}
-                                    </button>
-                                  )
-                                )}
-                              </div>
-                            )}
-
-                            <button
-                              type="button"
-                              onClick={() => selectTab('orders')}
-                              className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-white/[0.05] cursor-pointer whitespace-nowrap"
-                            >
-                              See all
-                            </button>
-                          </div>
-                        </div>
-
-                        <div className="overflow-x-auto">
-                          <table className="min-w-full text-left">
-                            <thead>
-                              <tr className="border-y border-gray-100 dark:border-gray-800 text-xs font-medium text-gray-500 dark:text-gray-400">
-                                <th className="py-3 pr-3">Products</th>
-                                <th className="py-3 px-3">Channel</th>
-                                <th className="py-3 px-3 text-right">Price</th>
-                                <th className="py-3 pl-3 text-right">Status</th>
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-gray-100 dark:divide-gray-800 text-xs">
-                              {recentOverviewOrders.length === 0 ? (
-                                <tr>
-                                  <td colSpan={4} className="py-8 text-center text-gray-500">
-                                    No orders match this filter.
-                                  </td>
-                                </tr>
-                              ) : (
-                                recentOverviewOrders.map((ord) => {
-                                  const firstItem = ord.items[0];
-                                  return (
-                                    <tr
-                                      key={ord.id}
-                                      onClick={() => onPrintInvoice(ord)}
-                                      className="hover:bg-gray-50/80 dark:hover:bg-white/[0.02] transition-colors cursor-pointer"
-                                    >
-                                      <td className="py-3 pr-3">
-                                        <div className="flex items-center gap-3">
-                                          <div className="w-11 h-11 rounded-lg bg-gray-100 dark:bg-gray-800 overflow-hidden shrink-0 border border-gray-200 dark:border-gray-700">
-                                            {firstItem?.image ? (
-                                              <img
-                                                src={firstItem.image}
-                                                alt={firstItem.name}
-                                                className="w-full h-full object-cover"
-                                              />
-                                            ) : (
-                                              <div className="w-full h-full flex items-center justify-center text-gray-400">
-                                                <Package className="w-5 h-5" />
-                                              </div>
-                                            )}
-                                          </div>
-                                          <div className="min-w-0">
-                                            <p className="font-semibold text-gray-800 dark:text-white/90 truncate max-w-[200px] sm:max-w-[240px]">
-                                              {firstItem?.name || ord.orderNumber}
-                                            </p>
-                                            <span className="text-[11px] text-gray-500 dark:text-gray-400">
-                                              {ord.items.length} {ord.items.length === 1 ? 'Item' : 'Items'} · {ord.customerName}
-                                            </span>
-                                          </div>
-                                        </div>
-                                      </td>
-                                      <td className="py-3 px-3 text-gray-600 dark:text-gray-400 whitespace-nowrap">
-                                        <span className="block font-medium text-gray-700 dark:text-gray-300">
-                                          {getPaymentChannelName(ord.paymentMethod)}
-                                        </span>
-                                        <span className="text-[11px] font-mono-num text-gray-400">
-                                          {ord.orderNumber}
-                                        </span>
-                                      </td>
-                                      <td className="py-3 px-3 text-right font-mono-num font-semibold text-gray-800 dark:text-white/90 whitespace-nowrap">
-                                        ৳{ord.grandTotal.toLocaleString()}
-                                      </td>
-                                      <td className="py-3 pl-3 text-right whitespace-nowrap">
-                                        <span
-                                          className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold capitalize ${getOrderStatusBadge(
-                                            ord.orderStatus
-                                          )}`}
-                                        >
-                                          {ord.orderStatus.replace('_', ' ')}
-                                        </span>
-                                      </td>
-                                    </tr>
-                                  );
-                                })
-                              )}
-                            </tbody>
-                          </table>
-                        </div>
-                      </div>
-
-                      {/* Quick CSV Export Footer */}
-                      <div className="mt-4 pt-3 border-t border-gray-100 dark:border-gray-800 flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <span className="text-gray-500 dark:text-gray-400">
-                          Click any order row to preview invoice
-                        </span>
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              downloadCsvFile(
-                                exportFinancialCsv(),
-                                `TheSteps_Financial_Statement_${new Date().toISOString().split('T')[0]}.csv`
-                              )
-                            }
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 font-medium cursor-pointer"
-                          >
-                            <Download className="w-3.5 h-3.5" />
-                            <span>P&amp;L CSV</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              downloadCsvFile(
-                                exportSalesCsv(),
-                                `TheSteps_Sales_Orders_${new Date().toISOString().split('T')[0]}.csv`
-                              )
-                            }
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 font-medium cursor-pointer"
-                          >
-                            <Download className="w-3.5 h-3.5" />
-                            <span>Orders CSV</span>
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
+                <FalconEcommerceDashboard
+                  adminName={currentUser?.displayName || 'Administrator'}
+                  products={products}
+                  orders={orders}
+                  bids={bids}
+                  financialSummary={financialSummary}
+                  dateRange={dateRange}
+                  onChangeDateRange={setDateRange}
+                  onNavigateTab={selectTab}
+                  onOpenCreateProduct={handleOpenCreateProduct}
+                  onEditProduct={handleOpenEditProduct}
+                  onPrintInvoice={onPrintInvoice}
+                  onExportSalesCsv={() =>
+                    downloadCsvFile(
+                      exportSalesCsv(),
+                      `TheSteps_Sales_Orders_${new Date().toISOString().split('T')[0]}.csv`
+                    )
+                  }
+                  onExportFinancialCsv={() =>
+                    downloadCsvFile(
+                      exportFinancialCsv(),
+                      `TheSteps_Financial_Statement_${new Date().toISOString().split('T')[0]}.csv`
+                    )
+                  }
+                  onRunBackup={runManualBackup}
+                  canManageBanners={hasPermission('products.manage')}
+                />
               )}
 
               {/* VIEW 2: PRODUCTS & VARIANTS */}
@@ -2442,7 +2313,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         placeholder="Search by product name, SKU, category..."
                         value={productSearch}
                         onChange={(e) => setProductSearch(e.target.value)}
-                        className="w-full h-10 bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-lg pl-9 pr-3 text-xs focus:outline-none focus:border-[#465FFF]"
+                        className="w-full h-10 bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-lg pl-9 pr-3 text-xs focus:outline-none focus:border-[#2C7BE5]"
                       />
                     </div>
 
@@ -2464,7 +2335,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <button
                         type="button"
                         onClick={handleOpenCreateProduct}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#465FFF] hover:bg-[#3641F5] text-white font-semibold rounded-lg cursor-pointer text-xs whitespace-nowrap"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#2C7BE5] hover:bg-[#2769B8] text-white font-semibold rounded-lg cursor-pointer text-xs whitespace-nowrap"
                       >
                         <Plus className="w-4 h-4" />
                         <span>Add New Product</span>
@@ -2549,7 +2420,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => handleOpenEditProduct(p)}
-                                    className="p-1.5 text-gray-600 hover:text-[#465FFF] hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800 rounded-md transition-colors cursor-pointer"
+                                    className="p-1.5 text-gray-600 hover:text-[#2C7BE5] hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800 rounded-md transition-colors cursor-pointer"
                                     title="Edit Product Details & Variants"
                                   >
                                     <Edit className="w-4 h-4" />
@@ -2665,7 +2536,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                         setStockAdjustmentQty(0);
                                         setShowAdjustStockModal(true);
                                       }}
-                                      className="px-3 py-1.5 bg-[#465FFF] hover:bg-[#3641F5] text-white rounded-lg font-semibold text-[11px] transition-colors cursor-pointer whitespace-nowrap"
+                                      className="px-3 py-1.5 bg-[#2C7BE5] hover:bg-[#2769B8] text-white rounded-lg font-semibold text-[11px] transition-colors cursor-pointer whitespace-nowrap"
                                     >
                                       Adjust Stock
                                     </button>
@@ -2746,7 +2617,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           placeholder="Search order #, phone, customer..."
                           value={orderSearch}
                           onChange={(e) => setOrderSearch(e.target.value)}
-                          className="w-full h-10 bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-lg pl-9 pr-3 text-xs focus:outline-none focus:border-[#465FFF]"
+                          className="w-full h-10 bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-lg pl-9 pr-3 text-xs focus:outline-none focus:border-[#2C7BE5]"
                         />
                       </div>
 
@@ -2847,7 +2718,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => onPrintInvoice(ord)}
-                                  className="p-1.5 text-gray-600 hover:text-[#465FFF] hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800 rounded-md transition-colors cursor-pointer"
+                                  className="p-1.5 text-gray-600 hover:text-[#2C7BE5] hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800 rounded-md transition-colors cursor-pointer"
                                   title="Print Invoice"
                                 >
                                   <Printer className="w-4 h-4" />
@@ -2901,7 +2772,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         <button
                           type="button"
                           onClick={() => setShowAddExpenseModal(true)}
-                          className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#465FFF] hover:bg-[#3641F5] text-white font-semibold rounded-lg cursor-pointer text-xs"
+                          className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#2C7BE5] hover:bg-[#2769B8] text-white font-semibold rounded-lg cursor-pointer text-xs"
                         >
                           <Plus className="w-4 h-4" />
                           <span>Record Expense</span>
@@ -3045,7 +2916,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <button
                         type="button"
                         onClick={() => setShowAddSupplierModal(true)}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#465FFF] hover:bg-[#3641F5] text-white font-semibold rounded-lg cursor-pointer text-xs"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#2C7BE5] hover:bg-[#2769B8] text-white font-semibold rounded-lg cursor-pointer text-xs"
                       >
                         <Plus className="w-4 h-4" />
                         <span>Register Supplier</span>
@@ -3146,7 +3017,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <div className="rounded-2xl border border-gray-200 bg-white p-5 sm:p-6 dark:border-gray-800 dark:bg-white/[0.03] space-y-4">
                     <div>
                       <h3 className="font-semibold text-base text-gray-900 dark:text-white flex items-center gap-2">
-                        <Handshake className="w-4 h-4 text-[#465FFF]" />
+                        <Handshake className="w-4 h-4 text-[#2C7BE5]" />
                         <span>Customer Product Bids ({bids.length})</span>
                       </h3>
                       <p className="text-xs text-gray-500 dark:text-gray-400">
@@ -3211,7 +3082,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                     counterOfferMap[bid.id] || Math.round((bid.originalPrice + bid.bidAmount) / 2);
                                   respondToBid(bid.id, 'countered', amt);
                                 }}
-                                className="px-3 py-1.5 rounded-lg bg-[#465FFF] hover:bg-[#3641F5] text-white font-semibold text-[11px] cursor-pointer"
+                                className="px-3 py-1.5 rounded-lg bg-[#2C7BE5] hover:bg-[#2769B8] text-white font-semibold text-[11px] cursor-pointer"
                               >
                                 Counter
                               </button>
@@ -3295,7 +3166,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       </div>
                       <button
                         type="submit"
-                        className="px-4 py-2 rounded-lg bg-[#465FFF] hover:bg-[#3641F5] text-white font-semibold text-xs cursor-pointer"
+                        className="px-4 py-2 rounded-lg bg-[#2C7BE5] hover:bg-[#2769B8] text-white font-semibold text-xs cursor-pointer"
                       >
                         + Create Voucher
                       </button>
@@ -3305,10 +3176,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       {coupons.map((c) => (
                         <div
                           key={c.id}
-                          className="p-3.5 rounded-xl border border-dashed border-[#465FFF]/40 bg-gray-50/40 dark:bg-gray-900/30 flex items-center justify-between gap-3"
+                          className="p-3.5 rounded-xl border border-dashed border-[#2C7BE5]/40 bg-gray-50/40 dark:bg-gray-900/30 flex items-center justify-between gap-3"
                         >
                           <div>
-                            <span className="font-mono-num font-bold text-[#465FFF] bg-[#ECF3FF] dark:bg-[#465FFF]/15 px-2 py-0.5 rounded text-xs">
+                            <span className="font-mono-num font-bold text-[#2C7BE5] bg-[#E6F0FC] dark:bg-[#2C7BE5]/15 px-2 py-0.5 rounded text-xs">
                               {c.code}
                             </span>
                             <p className="font-semibold text-gray-900 dark:text-white mt-1 text-xs">
@@ -3406,6 +3277,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               {activeTab === 'database-backup' && hasAnyPermission(['database.backup', 'database.restore']) && (
                 <DatabaseBackupRestoreView />
               )}
+
+              {/* VIEW 10: STOREFRONT HERO BANNERS, CATEGORIES, COUPONS & REPORTS */}
+              {activeTab === 'hero-banners' && hasPermission('products.manage') && (
+                <HeroBannerManagerView />
+              )}
+              {activeTab === 'categories' && hasPermission('products.manage') && (
+                <CategoryManagerView />
+              )}
+              {activeTab === 'coupons' && hasPermission('products.manage') && (
+                <CouponsManagerView />
+              )}
+              {activeTab === 'reports' && <SalesReportsView />}
             </div>
           </main>
         </div>
@@ -3496,7 +3379,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="w-2/3 py-2 bg-[#465FFF] hover:bg-[#3641F5] text-white font-semibold rounded-lg cursor-pointer"
+                  className="w-2/3 py-2 bg-[#2C7BE5] hover:bg-[#2769B8] text-white font-semibold rounded-lg cursor-pointer"
                 >
                   Confirm Adjustment
                 </button>
@@ -3581,7 +3464,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="w-2/3 py-2 bg-[#465FFF] hover:bg-[#3641F5] text-white font-semibold rounded-lg cursor-pointer"
+                  className="w-2/3 py-2 bg-[#2C7BE5] hover:bg-[#2769B8] text-white font-semibold rounded-lg cursor-pointer"
                 >
                   Log Expense
                 </button>
@@ -3674,7 +3557,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="w-2/3 py-2 bg-[#465FFF] hover:bg-[#3641F5] text-white font-semibold rounded-lg cursor-pointer"
+                  className="w-2/3 py-2 bg-[#2C7BE5] hover:bg-[#2769B8] text-white font-semibold rounded-lg cursor-pointer"
                 >
                   Save Supplier
                 </button>

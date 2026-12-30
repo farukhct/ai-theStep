@@ -23,7 +23,7 @@ import {
   Unlock,
   X
 } from 'lucide-react';
-import { apiRequest } from '../../../services/apiClient';
+import { apiRequest, ApiError } from '../../../services/apiClient';
 import { useAuth } from '../../../context/AuthContext';
 import { useNotification } from '../../../context/NotificationContext';
 import {
@@ -43,7 +43,7 @@ interface UserManagementViewProps {
 }
 
 export const UserManagementView: React.FC<UserManagementViewProps> = ({ presetFilter = 'all' }) => {
-  const { hasPermission } = useAuth();
+  const { hasPermission, refreshSessionUser } = useAuth();
   const { addToast } = useNotification();
 
   const [stats, setStats] = useState<UserDashboardStats | null>(null);
@@ -156,11 +156,16 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({ presetFi
         setAllPermissions(permRes.permissions);
       }
     } catch (err: any) {
+      if (err instanceof ApiError && err.status === 401) {
+        addToast('Session Expired', 'Please sign in again to manage users.', 'warning');
+        refreshSessionUser().catch(() => { /* handled by auth guard */ });
+        return;
+      }
       addToast('Load Error', err.message || 'Could not load user directory.', 'error');
     } finally {
       setLoading(false);
     }
-  }, [search, roleFilter, statusFilter, dateFrom, dateTo, sortBy, sortDir, page, presetFilter, hasPermission, addToast]);
+  }, [search, roleFilter, statusFilter, dateFrom, dateTo, sortBy, sortDir, page, presetFilter, hasPermission, addToast, refreshSessionUser]);
 
   useEffect(() => {
     loadData();
@@ -513,6 +518,15 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({ presetFi
                       <p className="text-gray-600 dark:text-gray-400">{u.email}</p>
                       {u.phoneNumber && (
                         <p className="text-[11px] font-mono-num text-gray-500">{u.phoneNumber}</p>
+                      )}
+                      {(u.city || (u.orderCount ?? 0) > 0) && (
+                        <p className="text-[10px] font-medium text-emerald-700 dark:text-emerald-400 mt-0.5 font-mono-num">
+                          {u.city ? `${u.city}` : ''}
+                          {u.city && (u.orderCount ?? 0) > 0 ? ' · ' : ''}
+                          {(u.orderCount ?? 0) > 0
+                            ? `${u.orderCount} order${u.orderCount === 1 ? '' : 's'} (৳${Number(u.totalSpent || 0).toLocaleString()})`
+                            : ''}
+                        </p>
                       )}
                     </td>
                     <td className="py-3 px-4">

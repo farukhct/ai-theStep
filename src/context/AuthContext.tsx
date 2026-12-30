@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { signInWithPopup, signOut as fbSignOut } from 'firebase/auth';
 import { auth, googleAuthProvider } from '../config/firebase';
 import { UserProfile, UserRole, BangladeshAddress } from '../types';
@@ -280,22 +280,35 @@ const signOut = async () => {
     }
   };
 
-  const roleSlugs = new Set<string>([
-    ...(currentUser?.role ? [currentUser.role] : []),
-    ...(currentUser?.roles?.map((r) => r.slug) || [])
-  ]);
+  const roleSlugs = useMemo(
+    () =>
+      new Set<string>([
+        ...(currentUser?.role ? [currentUser.role] : []),
+        ...(currentUser?.roles?.map((r) => r.slug) || [])
+      ]),
+    [currentUser]
+  );
 
-  const userPerms = new Set<string>(currentUser?.permissions || []);
+  const userPerms = useMemo(
+    () => new Set<string>(currentUser?.permissions || []),
+    [currentUser]
+  );
 
-  const hasPermission = (permission: string): boolean => {
-    if (!currentUser) return false;
-    if (roleSlugs.has('superadmin')) return true;
-    return userPerms.has(permission);
-  };
+  const hasPermission = useCallback(
+    (permission: string): boolean => {
+      if (!currentUser) return false;
+      if (roleSlugs.has('superadmin')) return true;
+      return userPerms.has(permission);
+    },
+    [currentUser, roleSlugs, userPerms]
+  );
 
-  const hasAnyPermission = (permissions: string[]): boolean => {
-    return permissions.some((p) => hasPermission(p));
-  };
+  const hasAnyPermission = useCallback(
+    (permissions: string[]): boolean => {
+      return permissions.some((p) => hasPermission(p));
+    },
+    [hasPermission]
+  );
 
   const isAdmin =
     roleSlugs.has('superadmin') ||
@@ -314,11 +327,14 @@ const signOut = async () => {
         'finance.view'
       ]));
 
-  const hasRole = (roles: UserRole[]): boolean => {
-    if (!currentUser) return false;
-    if (roleSlugs.has('superadmin')) return true;
-    return roles.some((r) => roleSlugs.has(r));
-  };
+  const hasRole = useCallback(
+    (roles: UserRole[]): boolean => {
+      if (!currentUser) return false;
+      if (roleSlugs.has('superadmin')) return true;
+      return roles.some((r) => roleSlugs.has(r));
+    },
+    [currentUser, roleSlugs]
+  );
 
   return (
     <AuthContext.Provider

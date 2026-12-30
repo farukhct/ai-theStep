@@ -348,6 +348,9 @@ export interface UserProfile {
   addresses?: BangladeshAddress[];
   savedWishlist?: string[];
   collectedVouchers?: string[];
+  orderCount?: number;
+  totalSpent?: number;
+  city?: string;
   createdAt: string;
   updatedAt?: string;
 }
@@ -528,4 +531,330 @@ export interface AppNotification {
   isRead: boolean;
   timestamp: string;
   link?: string;
+}
+
+export interface HeroBannerSlide {
+  id: string;
+  badge: string;
+  title: string;
+  subtitle: string;
+  cta: string;
+  category: string;
+  image: string;
+  isActive: boolean;
+  sortOrder: number;
+  updatedAt?: string;
+}
+
+export interface StoreCategory {
+  id: string;
+  name: string;
+  nameBn: string;
+  icon: string;
+  description?: string;
+  isActive: boolean;
+  isFeatured: boolean;
+  sortOrder: number;
+}
+
+export type PaymentGatewayProvider = 'eps' | 'sslcommerz' | 'shurjopay' | 'aamarpay' | 'sonali_bank' | 'manual';
+export type DigitalWalletProvider = 'bkash' | 'nagad' | 'rocket' | 'upay' | 'cellfin' | 'tap' | 'okwallet';
+export type DigitalAccountType = 'agent' | 'merchant' | 'personal';
+export type BankAccountType = 'corporate' | 'current' | 'savings';
+
+export interface MerchantAccountConfig {
+  merchantName: string;
+  merchantId: string;
+  businessCategory: string;
+  settlementEmail: string;
+  enabled: boolean;
+}
+
+export interface PaymentGatewayConfig {
+  provider: PaymentGatewayProvider;
+  displayName: string;
+  mode: 'sandbox' | 'live';
+  storeId: string;
+  callbackBaseUrl: string;
+  enabled: boolean;
+}
+
+export interface DigitalPaymentAccount {
+  id: string;
+  provider: DigitalWalletProvider;
+  accountType: DigitalAccountType;
+  accountNumber: string;
+  accountLabel: string;
+  instructions: string;
+  enabled: boolean;
+}
+
+export interface BankAccountConfig {
+  id: string;
+  bankName: string;
+  branchName: string;
+  accountName: string;
+  accountNumber: string;
+  routingNumber: string;
+  swiftCode?: string;
+  accountType: BankAccountType;
+  onlineBankingEnabled: boolean;
+  enabled: boolean;
+}
+
+export interface PaymentConfig {
+  merchantAccount: MerchantAccountConfig;
+  paymentGateway: PaymentGatewayConfig;
+  digitalAccounts: DigitalPaymentAccount[];
+  bankAccounts: BankAccountConfig[];
+}
+
+export type PrintPaperFormat = 'a4' | 'a4-landscape' | 'thermal';
+export type PrinterType = 'laser' | 'inkjet' | 'thermal_pos';
+export type PrintDefaultAction = 'direct_print' | 'open_pdf';
+
+export interface PrintSetupConfig {
+  printerName: string;
+  printerType: PrinterType;
+  defaultFormat: PrintPaperFormat;
+  receiptWidthMm: 58 | 80;
+  marginMm: number;
+  copies: number;
+  defaultAction: PrintDefaultAction;
+  showSku: boolean;
+  showTax: boolean;
+  showFooter: boolean;
+  autoPrintPdf: boolean;
+  invoiceFooterNote: string;
+}
+
+export interface WebsiteSettings {
+  siteName: string;
+  tagline: string;
+  announcementEnabled: boolean;
+  announcementText: string;
+  supportPhone: string;
+  supportPhoneHours: string;
+  supportEmail: string;
+  address: string;
+  currencySymbol: string;
+  insideDhakaShippingFee: number;
+  outsideDhakaShippingFee: number;
+  freeDeliveryThreshold: number;
+  taxRatePercent: number;
+  facebookUrl: string;
+  instagramUrl: string;
+  whatsappNumber: string;
+  footerCopyright: string;
+  locale?: 'en' | 'bn';
+  timezone?: string;
+  dateFormat?: string;
+  paymentConfig?: PaymentConfig;
+  printSetup?: PrintSetupConfig;
+  updatedAt?: string;
+}
+
+export interface SupportMessage {
+  id: string;
+  ticketNumber: string;
+  name: string;
+  email: string;
+  phone?: string;
+  subject: string;
+  orderNumber?: string;
+  message: string;
+  status: 'open' | 'in_progress' | 'resolved';
+  adminNote?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type ReturnStatus = 'requested' | 'reviewing' | 'approved' | 'pickup_scheduled' | 'refunded' | 'rejected';
+
+export interface ReturnRequest {
+  id: string;
+  returnNumber: string;
+  orderId: string;
+  orderNumber: string;
+  customerId: string;
+  customerName: string;
+  customerEmail: string;
+  customerPhone: string;
+  reason: string;
+  resolution: 'refund' | 'exchange' | 'store_credit';
+  details: string;
+  refundAmount: number;
+  refundMethod: string;
+  status: ReturnStatus;
+  adminNote?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CampaignCollection {
+  slug: string;
+  title: string;
+  kicker: string;
+  subtitle: string;
+  ctaLabel: string;
+  accentColor: string;
+  discountHeadline: string;
+  voucherCode?: string;
+  endsInHours: number;
+  filterMode: 'flash' | 'free-delivery' | 'new-arrival' | 'best-seller';
+  categoryIds?: string[];
+  highlights: string[];
+}
+
+export interface BrandProfile {
+  slug: string;
+  name: string;
+  origin: string;
+  category: string;
+  description: string;
+  warrantyNote: string;
+  verifiedSince: string;
+  featuredCategories: string[];
+}
+
+export interface BlogPost {
+  slug: string;
+  title: string;
+  category: string;
+  author: string;
+  publishedAt: string;
+  readMinutes: number;
+  excerpt: string;
+  paragraphs: string[];
+  tips: string[];
+  relatedCategoryId: string;
+}
+
+export interface StoreLocation {
+  id: string;
+  name: string;
+  division: string;
+  district: string;
+  type: 'Headquarters & Hub' | 'Pickup Point' | 'Service Center' | 'Experience Store';
+  address: string;
+  phone: string;
+  hours: string;
+  services: string[];
+}
+
+export interface FaqItem {
+  id: string;
+  category: 'Shipping & Delivery' | 'Payments & EPS' | 'Returns & Refunds' | 'Sizing & Authenticity' | 'Orders & Account';
+  question: string;
+  answer: string;
+}
+
+export type ExpenseCategory =
+  | 'Product Purchasing'
+  | 'Marketing'
+  | 'Delivery'
+  | 'Packaging'
+  | 'Employee Salary'
+  | 'Office Rent'
+  | 'Hosting'
+  | 'Electricity'
+  | 'Internet'
+  | 'Other Expenses';
+
+export interface ExpenseRecord {
+  id: string;
+  category: ExpenseCategory;
+  description: string;
+  amount: number;
+  paymentMethod: string;
+  reference: string;
+  expenseDate: string;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProfitLossSummary {
+  totalRevenue: number;
+  recognizedOrderCount: number;
+  cancelledOrderCount: number;
+  refundsTotal: number;
+  netSalesRevenue: number;
+  costOfGoodsSold: number;
+  grossProfit: number;
+  operatingExpenses: number;
+  netProfit: number;
+  pendingCodReceivables: number;
+  vatCollected: number;
+  expensesByCategory: Record<string, number>;
+}
+
+export type ShipmentStatus =
+  | 'pending'
+  | 'assigned'
+  | 'picked_up'
+  | 'in_transit'
+  | 'out_for_delivery'
+  | 'delivered'
+  | 'failed'
+  | 'returned';
+
+export interface CourierCompany {
+  id: string;
+  name: string;
+  insideDhakaCharge: number;
+  outsideDhakaCharge: number;
+  codChargePercent: number;
+  trackingUrlTemplate: string;
+  supportPhone: string;
+  enabled: boolean;
+}
+
+export interface ShipmentRecord {
+  id: string;
+  orderId: string;
+  orderNumber: string;
+  customerName: string;
+  customerPhone: string;
+  division: string;
+  district: string;
+  addressLine: string;
+  courierId: string;
+  courierName: string;
+  trackingNumber: string;
+  shippingCost: number;
+  status: ShipmentStatus;
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type ReviewModerationStatus = 'pending' | 'approved' | 'rejected';
+
+export interface ProductReviewRecord {
+  id: string;
+  productId: string;
+  productName: string;
+  customerName: string;
+  customerEmail?: string;
+  rating: number;
+  title: string;
+  comment: string;
+  verifiedPurchase: boolean;
+  status: ReviewModerationStatus;
+  adminReply?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SeoSettings {
+  metaTitle: string;
+  metaDescription: string;
+  canonicalBaseUrl: string;
+  ogImageUrl: string;
+  robotsIndex: boolean;
+  googleAnalyticsId: string;
+  searchConsoleVerification: string;
+  defaultKeywords: string;
+  updatedAt?: string;
 }

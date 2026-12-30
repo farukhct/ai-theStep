@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   ShoppingCart,
   Search,
@@ -15,13 +16,23 @@ import {
   X,
   LogIn,
   UserPlus,
-  LogOut
+  LogOut,
+  Heart,
+  Headphones,
+  Store,
+  Package,
+  Scale,
+  Tag,
+  BookOpen,
+  MapPin,
+  HelpCircle
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
+import { useStore } from '../../context/StoreContext';
 import { useNotification } from '../../context/NotificationContext';
-import { GARMENT_CATEGORIES, POPULAR_SEARCH_KEYWORDS } from '../../config/constants';
+import { POPULAR_SEARCH_KEYWORDS } from '../../config/constants';
 
 interface HeaderProps {
   onOpenCart: () => void;
@@ -57,8 +68,31 @@ export const Header: React.FC<HeaderProps> = ({
   const { language, setLanguage, t } = useLanguage();
   const { currentUser, isManager, signOut } = useAuth();
   const { itemCount, grandTotal } = useCart();
+  const { products, categories, websiteSettings, wishlistIds, compareIds } = useStore();
   const { unreadCount } = useNotification();
   const { addToast } = useNotification();
+  const navigate = useNavigate();
+
+  const activeCategories = categories.filter((c) => c.isActive).sort((a, b) => a.sortOrder - b.sortOrder);
+  const searchMatches = searchQuery.trim().length > 1
+    ? products
+        .filter((p) =>
+          p.status === 'active' &&
+          `${p.name} ${p.brand} ${p.category} ${p.sku}`.toLowerCase().includes(searchQuery.trim().toLowerCase())
+        )
+        .slice(0, 5)
+    : [];
+
+  const submitSearch = (q?: string) => {
+    const term = (q !== undefined ? q : searchQuery).trim();
+    setShowPopularSearch(false);
+    if (term) {
+      setSearchQuery(term);
+      navigate(`/search?q=${encodeURIComponent(term)}`);
+    } else {
+      navigate('/search');
+    }
+  };
 
   const [showCategoryMenu, setShowCategoryMenu] = useState(false);
   const [showPopularSearch, setShowPopularSearch] = useState(false);
@@ -94,21 +128,31 @@ export const Header: React.FC<HeaderProps> = ({
               <Ticket className="w-3.5 h-3.5" />
               <span>Get Extra Discount</span>
             </button>
-            <span className="hidden md:inline text-neutral-400">|</span>
-            <span className="hidden md:inline text-neutral-600 truncate">
-              {t('freeDeliveryNote')}
-            </span>
+            {websiteSettings.announcementEnabled && (
+              <>
+                <span className="hidden md:inline text-neutral-400">|</span>
+                <span className="hidden md:inline text-neutral-600 truncate">
+                  {websiteSettings.announcementText}
+                </span>
+              </>
+            )}
           </div>
 
           <div className="flex items-center gap-3 sm:gap-4 shrink-0">
-            <button
-              type="button"
-              onClick={onOpenTrackOrder}
-              className="inline-flex items-center gap-1 text-neutral-600 hover:text-[#ff4300] whitespace-nowrap cursor-pointer"
+            <Link
+              to="/track-order"
+              className="inline-flex items-center gap-1 text-neutral-600 hover:text-[#ff4300] whitespace-nowrap"
             >
               <Truck className="w-3.5 h-3.5" />
               <span>{t('trackOrder')}</span>
-            </button>
+            </Link>
+            <Link
+              to="/contact"
+              className="hidden sm:inline-flex items-center gap-1 text-neutral-600 hover:text-[#ff4300] whitespace-nowrap"
+            >
+              <Headphones className="w-3.5 h-3.5" />
+              <span>Support</span>
+            </Link>
 
             {!currentUser ? (
               <div className="hidden sm:flex items-center gap-2 text-neutral-600">
@@ -174,8 +218,8 @@ export const Header: React.FC<HeaderProps> = ({
             {showMobileMenu ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
 
-          <button
-            type="button"
+          <Link
+            to="/"
             onClick={() => {
               onSelectCategory('all');
               setSearchQuery('');
@@ -191,13 +235,17 @@ export const Header: React.FC<HeaderProps> = ({
             </svg>
             <div className="leading-none">
               <span className="text-lg sm:text-2xl font-extrabold tracking-tight text-[#292933]">
-                The<span className="text-[#ff4300]">Steps</span>
+                {websiteSettings.siteName === 'TheSteps' ? (
+                  <>The<span className="text-[#ff4300]">Steps</span></>
+                ) : (
+                  websiteSettings.siteName
+                )}
               </span>
-              <span className="block text-[9px] font-medium text-neutral-500 tracking-wide">
-                thesteps.com.bd
+              <span className="block text-[9px] font-medium text-neutral-500 tracking-wide truncate max-w-[140px]">
+                {websiteSettings.supportEmail.replace(/^support@/, '') || 'thesteps.com.bd'}
               </span>
             </div>
-          </button>
+          </Link>
 
           {/* Staggered Hamburger Categories Dropdown */}
           <div className="relative hidden lg:block ml-2">
@@ -220,13 +268,26 @@ export const Header: React.FC<HeaderProps> = ({
                 onMouseLeave={() => setShowCategoryMenu(false)}
                 className="absolute left-0 top-full mt-1.5 w-64 bg-white border border-neutral-200 rounded-lg shadow-xl py-2 z-50"
               >
-                {GARMENT_CATEGORIES.map((cat) => (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSelectCategory('all');
+                    setShowCategoryMenu(false);
+                    navigate('/products');
+                  }}
+                  className="w-full text-left px-4 py-2 text-xs font-semibold flex items-center justify-between cursor-pointer text-[#292933] hover:bg-neutral-50 hover:text-[#ff4300]"
+                >
+                  <span>{language === 'bn' ? 'সকল পণ্য' : 'All Products'}</span>
+                  <span className="text-neutral-400">›</span>
+                </button>
+                {activeCategories.map((cat) => (
                   <button
                     key={cat.id}
                     type="button"
                     onClick={() => {
                       onSelectCategory(cat.id);
                       setShowCategoryMenu(false);
+                      navigate(`/products?category=${encodeURIComponent(cat.id)}`);
                     }}
                     className={`w-full text-left px-4 py-2 text-xs flex items-center justify-between cursor-pointer transition-colors ${
                       selectedCategory === cat.id
@@ -245,7 +306,13 @@ export const Header: React.FC<HeaderProps> = ({
 
         {/* Center: Squared Search Bar + "Popular Right Now" Trending Dropdown */}
         <div ref={searchBoxRef} className="flex-1 max-w-xl relative hidden sm:block">
-          <div className="flex items-stretch border-2 border-[#ff4300] rounded-[5px] overflow-hidden bg-white">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              submitSearch();
+            }}
+            className="flex items-stretch border-2 border-[#ff4300] rounded-[5px] overflow-hidden bg-white"
+          >
             <input
               type="text"
               value={searchQuery}
@@ -265,48 +332,74 @@ export const Header: React.FC<HeaderProps> = ({
               </button>
             )}
             <button
-              type="button"
-              onClick={() => setShowPopularSearch(false)}
+              type="submit"
               className="px-4 py-2 bg-[#ff4300] hover:bg-[#d93800] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
             >
               <Search className="w-3.5 h-3.5" />
               <span>Search</span>
             </button>
-          </div>
+          </form>
 
           {showPopularSearch && (
-            <div className="absolute left-0 right-0 top-full mt-1 bg-white border border-neutral-200 rounded-lg shadow-xl p-4 z-50">
-              <div className="flex items-center justify-between mb-2.5">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-500 flex items-center gap-1.5">
-                  <Flame className="w-3.5 h-3.5 text-[#ff4300]" />
-                  <span>Popular Right Now</span>
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setShowPopularSearch(false)}
-                  className="text-[11px] text-neutral-400 hover:text-[#292933] cursor-pointer"
-                >
-                  Close
-                </button>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {POPULAR_SEARCH_KEYWORDS.map((kw) => (
+            <div className="absolute left-0 right-0 top-full mt-1 bg-white border border-neutral-200 rounded-lg shadow-xl p-4 z-50 space-y-3">
+              {searchMatches.length > 0 && (
+                <div className="space-y-1.5 pb-3 border-b border-neutral-100">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">Matching Products</p>
+                  {searchMatches.map((prod) => (
+                    <Link
+                      key={prod.id}
+                      to={`/products/${prod.id}`}
+                      onClick={() => setShowPopularSearch(false)}
+                      className="flex items-center justify-between gap-3 px-2 py-1.5 rounded hover:bg-neutral-50 transition-colors"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        {prod.images[0] ? (
+                          <img src={prod.images[0]} alt="" referrerPolicy="no-referrer" className="w-8 h-8 rounded object-cover shrink-0 bg-neutral-100" />
+                        ) : (
+                          <div className="w-8 h-8 rounded bg-neutral-100 flex items-center justify-center shrink-0">
+                            <Package className="w-4 h-4 text-neutral-400" />
+                          </div>
+                        )}
+                        <span className="text-xs font-medium text-[#292933] truncate">{prod.name}</span>
+                      </div>
+                      <span className="text-xs font-bold text-[#ff4300] font-mono-num shrink-0">
+                        {websiteSettings.currencySymbol}{prod.discountedPrice.toLocaleString()}
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              )}
+
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-500 flex items-center gap-1.5">
+                    <Flame className="w-3.5 h-3.5 text-[#ff4300]" />
+                    <span>Popular Right Now</span>
+                  </span>
                   <button
-                    key={kw.label}
                     type="button"
-                    onClick={() => {
-                      setSearchQuery(kw.label);
-                      setShowPopularSearch(false);
-                    }}
-                    className={`px-3 py-1 rounded text-xs border cursor-pointer transition-colors ${
-                      kw.hot
-                        ? 'border-[#ff4300]/40 bg-[#ff4300]/5 text-[#ff4300] font-semibold'
-                        : 'border-neutral-200 bg-neutral-50 text-[#292933] hover:border-[#ff4300]'
-                    }`}
+                    onClick={() => setShowPopularSearch(false)}
+                    className="text-[11px] text-neutral-400 hover:text-[#292933] cursor-pointer"
                   >
-                    {kw.label}
+                    Close
                   </button>
-                ))}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {POPULAR_SEARCH_KEYWORDS.map((kw) => (
+                    <button
+                      key={kw.label}
+                      type="button"
+                      onClick={() => submitSearch(kw.label)}
+                      className={`px-3 py-1 rounded text-xs border cursor-pointer transition-colors ${
+                        kw.hot
+                          ? 'border-[#ff4300]/40 bg-[#ff4300]/5 text-[#ff4300] font-semibold'
+                          : 'border-neutral-200 bg-neutral-50 text-[#292933] hover:border-[#ff4300]'
+                      }`}
+                    >
+                      {kw.label}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
           )}
@@ -324,6 +417,34 @@ export const Header: React.FC<HeaderProps> = ({
               <span>{currentUser?.role === 'seller' ? t('sellerPanel') : t('dashboard')}</span>
             </button>
           )}
+
+          <Link
+            to="/wishlist"
+            className="relative p-2 text-[#292933] hover:text-[#ff4300] rounded-full hover:bg-neutral-100 transition-colors shrink-0"
+            title="Wishlist"
+            aria-label="Wishlist"
+          >
+            <Heart className="w-5 h-5" />
+            {wishlistIds.length > 0 && (
+              <span className="absolute top-0.5 right-0.5 min-w-4 h-4 px-1 bg-[#ff4300] text-white text-[10px] font-bold rounded-full flex items-center justify-center font-mono-num">
+                {wishlistIds.length}
+              </span>
+            )}
+          </Link>
+
+          <Link
+            to="/compare"
+            className="hidden sm:flex relative p-2 text-[#292933] hover:text-[#008ED2] rounded-full hover:bg-neutral-100 transition-colors shrink-0"
+            title="Compare Products"
+            aria-label="Compare Products"
+          >
+            <Scale className="w-5 h-5" />
+            {compareIds.length > 0 && (
+              <span className="absolute top-0.5 right-0.5 min-w-4 h-4 px-1 bg-[#008ED2] text-white text-[10px] font-bold rounded-full flex items-center justify-center font-mono-num">
+                {compareIds.length}
+              </span>
+            )}
+          </Link>
 
           <button
             type="button"
@@ -416,59 +537,85 @@ export const Header: React.FC<HeaderProps> = ({
 
       {/* Mobile Search Bar */}
       <div className="sm:hidden px-3 pb-2.5">
-        <div className="flex items-stretch border-2 border-[#ff4300] rounded-[5px] overflow-hidden bg-white">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            submitSearch();
+          }}
+          className="flex items-stretch border-2 border-[#ff4300] rounded-[5px] overflow-hidden bg-white"
+        >
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search in TheSteps..."
+            placeholder={`Search in ${websiteSettings.siteName}...`}
             className="flex-1 px-3 py-1.5 text-xs text-[#292933] focus:outline-none"
           />
           <button
-            type="button"
+            type="submit"
             className="px-3 bg-[#ff4300] text-white flex items-center justify-center"
             aria-label="Search"
           >
             <Search className="w-4 h-4" />
           </button>
-        </div>
+        </form>
       </div>
 
       {/* Quick Action Bar (Single-Line Nav Links) */}
       <div className="bg-[#292933] text-white text-xs overflow-x-auto no-scrollbar">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 h-9 flex items-center justify-between gap-6 whitespace-nowrap">
-          <div className="flex items-center gap-6">
-            <button
-              type="button"
-              onClick={onScrollToFlashSale}
-              className="inline-flex items-center gap-1.5 font-semibold text-[#ff4300] hover:text-white cursor-pointer transition-colors"
-            >
+          <div className="flex items-center gap-5 sm:gap-6">
+            <Link to="/products" className="inline-flex items-center gap-1.5 font-semibold hover:text-[#ff4300] transition-colors">
+              <Store className="w-3.5 h-3.5 text-[#ff4300]" />
+              <span>All Products</span>
+            </Link>
+            <Link to="/campaigns/super-deals" className="inline-flex items-center gap-1.5 font-semibold text-[#ff4300] hover:text-white transition-colors">
               <Flame className="w-3.5 h-3.5" />
-              <span>Flash Deals</span>
-            </button>
+              <span>Campaigns</span>
+            </Link>
+            <Link to="/brands" className="inline-flex items-center gap-1.5 hover:text-[#ff4300] transition-colors">
+              <Tag className="w-3.5 h-3.5 text-amber-300" />
+              <span>Brands</span>
+            </Link>
+            <Link to="/blog" className="inline-flex items-center gap-1.5 hover:text-[#ff4300] transition-colors">
+              <BookOpen className="w-3.5 h-3.5 text-sky-300" />
+              <span>Guides</span>
+            </Link>
+            <Link to="/stores" className="inline-flex items-center gap-1.5 hover:text-[#ff4300] transition-colors">
+              <MapPin className="w-3.5 h-3.5 text-emerald-400" />
+              <span>Stores</span>
+            </Link>
             <button
               type="button"
               onClick={onOpenVoucherCenter}
               className="inline-flex items-center gap-1.5 hover:text-[#ff4300] cursor-pointer transition-colors"
             >
               <Ticket className="w-3.5 h-3.5 text-[#EC1561]" />
-              <span>Voucher Center</span>
+              <span>Vouchers</span>
             </button>
-            <button
-              type="button"
-              onClick={onOpenTrackOrder}
-              className="inline-flex items-center gap-1.5 hover:text-[#ff4300] cursor-pointer transition-colors"
-            >
+            <Link to="/my-orders" className="inline-flex items-center gap-1.5 hover:text-[#ff4300] transition-colors">
+              <Package className="w-3.5 h-3.5 text-amber-300" />
+              <span>My Orders</span>
+            </Link>
+            <Link to="/track-order" className="inline-flex items-center gap-1.5 hover:text-[#ff4300] transition-colors">
               <Truck className="w-3.5 h-3.5 text-[#008ED2]" />
               <span>Track Order</span>
-            </button>
+            </Link>
+            <Link to="/faq" className="inline-flex items-center gap-1.5 hover:text-[#ff4300] transition-colors">
+              <HelpCircle className="w-3.5 h-3.5 text-neutral-300" />
+              <span>FAQ</span>
+            </Link>
+            <Link to="/contact" className="inline-flex items-center gap-1.5 hover:text-[#ff4300] transition-colors">
+              <Headphones className="w-3.5 h-3.5 text-emerald-400" />
+              <span>Contact</span>
+            </Link>
             <button
               type="button"
               onClick={onOpenEpsOptions}
               className="inline-flex items-center gap-1.5 hover:text-[#ff4300] cursor-pointer transition-colors"
             >
               <CreditCard className="w-3.5 h-3.5 text-emerald-400" />
-              <span>EPS Payment Options</span>
+              <span>Payment Options</span>
             </button>
             {isManager && (
               <button
@@ -538,13 +685,14 @@ export const Header: React.FC<HeaderProps> = ({
           )}
 
           <div className="grid grid-cols-2 gap-2">
-            {GARMENT_CATEGORIES.map((cat) => (
+            {activeCategories.map((cat) => (
               <button
                 key={cat.id}
                 type="button"
                 onClick={() => {
                   onSelectCategory(cat.id);
                   setShowMobileMenu(false);
+                  navigate(`/products?category=${encodeURIComponent(cat.id)}`);
                 }}
                 className={`text-left px-3 py-2 rounded text-xs cursor-pointer ${
                   selectedCategory === cat.id

@@ -12,7 +12,12 @@ import {
   ZoomOut,
   RotateCcw,
   Eye,
-  FileText
+  FileText,
+  Copy,
+  Check,
+  Loader2,
+  ArrowLeft,
+  ExternalLink
 } from 'lucide-react';
 import { BangladeshAddress, Order } from '../../types';
 import { THESTEPS_CONTACT } from '../../config/constants';
@@ -25,6 +30,8 @@ import {
   getInvoicePaymentStatusLabel,
   type InvoicePrintFormat
 } from '../../utils/invoiceHtml';
+import { createInlinePdfUrl, generateInvoicePdfBlob } from '../../utils/invoicePdf';
+import { useStore } from '../../context/StoreContext';
 
 interface InvoiceModalProps {
   order: Order | null;
@@ -47,20 +54,76 @@ const PAPER_SPEC_LABEL: Record<InvoicePrintFormat, string> = {
 };
 
 export const InvoiceModal: React.FC<InvoiceModalProps> = ({ order, isOpen, onClose }) => {
+  const { websiteSettings } = useStore();
+  const printSetup = websiteSettings.printSetup;
   const [previewEnabled, setPreviewEnabled] = useState<boolean>(true);
-  const [printFormat, setPrintFormat] = useState<InvoicePrintFormat>('a4');
+  const [printFormat, setPrintFormat] = useState<InvoicePrintFormat>(printSetup?.defaultFormat || 'a4');
   const [zoomLevel, setZoomLevel] = useState<number>(100);
-  const [showSku, setShowSku] = useState<boolean>(true);
-  const [showTax, setShowTax] = useState<boolean>(true);
-  const [showFooter, setShowFooter] = useState<boolean>(true);
+  const [showSku, setShowSku] = useState<boolean>(printSetup?.showSku ?? true);
+  const [showTax, setShowTax] = useState<boolean>(printSetup?.showTax ?? true);
+  const [showFooter, setShowFooter] = useState<boolean>(printSetup?.showFooter ?? true);
   const [previewFrameHeight, setPreviewFrameHeight] = useState<number>(720);
   const [printHint, setPrintHint] = useState<string>('');
+  const [copiedSummary, setCopiedSummary] = useState<boolean>(false);
+  const [isGeneratingPdf, setIsGeneratingPdf] = useState<boolean>(false);
+  const [pdfPreview, setPdfPreview] = useState<{
+    url: string;
+    fileName: string;
+    pageCount: number;
+    pageDataUrls: string[];
+  } | null>(null);
   const printFrameRef = useRef<HTMLIFrameElement>(null);
+  const pdfUrlRef = useRef<string | null>(null);
+  const pdfUrlIsServerRef = useRef<boolean>(false);
+
+  const revokePdfUrl = useCallback(() => {
+    if (pdfUrlRef.current && !pdfUrlIsServerRef.current) {
+      URL.revokeObjectURL(pdfUrlRef.current);
+    }
+    pdfUrlRef.current = null;
+    pdfUrlIsServerRef.current = false;
+  }, []);
+
+  const clearPdfPreview = useCallback(() => {
+    revokePdfUrl();
+    setPdfPreview(null);
+  }, [revokePdfUrl]);
+
+  const removeDynamicPageStyle = useCallback(() => {
+    const existing = document.getElementById('thesteps-dynamic-page-style');
+    if (existing) existing.remove();
+  }, []);
+
+  const applyDynamicPageStyle = useCallback((format: InvoicePrintFormat) => {
+    removeDynamicPageStyle();
+    const style = document.createElement('style');
+    style.id = 'thesteps-dynamic-page-style';
+    const marginMm = printSetup?.marginMm ?? 12;
+    const rollWidthMm = printSetup?.receiptWidthMm === 58 ? 58 : 80;
+    style.textContent =
+      format === 'thermal'
+        ? `@page { size: ${rollWidthMm}mm auto; margin: ${Math.min(marginMm, 6)}mm; }`
+        : format === 'a4-landscape'
+        ? `@page { size: A4 landscape; margin: ${marginMm}mm; }`
+        : `@page { size: A4 portrait; margin: ${marginMm}mm; }`;
+    document.head.appendChild(style);
+  }, [removeDynamicPageStyle, printSetup?.marginMm, printSetup?.receiptWidthMm]);
 
   useEffect(() => {
     if (!isOpen) {
       setPrintHint('');
+      setCopiedSummary(false);
+      setIsGeneratingPdf(false);
+      clearPdfPreview();
+      document.body.classList.remove('invoice-print-active');
+      removeDynamicPageStyle();
       return;
+    }
+    if (printSetup) {
+      setPrintFormat(printSetup.defaultFormat || 'a4');
+      setShowSku(printSetup.showSku);
+      setShowTax(printSetup.showTax);
+      setShowFooter(printSetup.showFooter);
     }
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -72,14 +135,22 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ order, isOpen, onClo
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
       document.body.classList.remove('invoice-print-active');
+      removeDynamicPageStyle();
     };
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, removeDynamicPageStyle, clearPdfPreview]);
+
+  useEffect(() => {
+    return () => {
+      revokePdfUrl();
+    };
+  }, [revokePdfUrl]);
 
   useEffect(() => {
     setPreviewFrameHeight(
       printFormat === 'thermal' ? 520 : printFormat === 'a4-landscape' ? 580 : 720
     );
-  }, [printFormat, order?.id]);
+    clearPdfPreview();
+  }, [printFormat, order?.id, showSku, showTax, showFooter, clearPdfPreview]);
 
   const syncPreviewFrameHeight = useCallback(() => {
     const frameDoc = printFrameRef.current?.contentDocument;
@@ -103,6 +174,36 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ order, isOpen, onClo
     });
   }, [order, printFormat, showSku, showTax, showFooter]);
 
+  const handleOpenPdfInBrowser = useCallback(async (fromBlockedPrint = false) => {
+    if (!order || isGeneratingPdf) return;
+    setCopiedSummary(false);
+    setIsGeneratingPdf(true);
+
+    try {
+      const { blob, fileName, pageCount, pageDataUrls } = await generateInvoicePdfBlob(
+        order,
+        printFormat,
+        THESTEPS_CONTACT,
+        { showSku, showTax, showFooter }
+      );
+      revokePdfUrl();
+      const { url: pdfUrl, isServerUrl } = await createInlinePdfUrl(blob, fileName);
+      pdfUrlRef.current = pdfUrl;
+      pdfUrlIsServerRef.current = isServerUrl;
+      setPdfPreview({ url: pdfUrl, fileName, pageCount, pageDataUrls });
+      setPrintHint(
+        fromBlockedPrint
+          ? `Your browser preview frame does not allow direct printing. ${fileName} is ready below — click "Open PDF in Browser" to open it in a tab and print straight to your printer (no download needed).`
+          : `PDF ready (${fileName}, ${pageCount} page${pageCount > 1 ? 's' : ''}) — no download needed. Click "Open PDF in Browser" to open and print directly.`
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Could not generate PDF.';
+      setPrintHint(`Unable to prepare PDF view (${msg}). Click Save HTML to export and print.`);
+    } finally {
+      setIsGeneratingPdf(false);
+    }
+  }, [order, isGeneratingPdf, printFormat, showSku, showTax, showFooter, revokePdfUrl]);
+
   if (!isOpen || !order) return null;
 
   const billingDiffers = doInvoiceAddressesDiffer(order);
@@ -117,79 +218,90 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ order, isOpen, onClo
   const scaleFactor = zoomLevel / 100;
 
   const handlePrint = () => {
+    if (printSetup?.defaultAction === 'open_pdf') {
+      void handleOpenPdfInBrowser(false);
+      return;
+    }
     setPrintHint('');
+    setCopiedSummary(false);
+
     const previousTitle = document.title;
     const invoiceTitle = `Invoice-${order.orderNumber} - ${THESTEPS_CONTACT.brand}`;
+    let printDialogDetected = false;
+    let cleanedUp = false;
+
+    applyDynamicPageStyle(printFormat);
+    document.body.classList.add('invoice-print-active');
     document.title = invoiceTitle;
 
-    let printStarted = false;
-    const restoreTitle = () => {
-      document.title = previousTitle;
-    };
-
-    const frameWindow = printFrameRef.current?.contentWindow;
-    const frameDocReady = Boolean(
-      frameWindow &&
-        frameWindow.document?.readyState === 'complete' &&
-        frameWindow.document?.getElementById('invoice-sheet-root')
-    );
-
-    if (frameWindow && frameDocReady) {
-      try {
-        const onFrameAfterPrint = () => {
-          printStarted = true;
-          restoreTitle();
-          frameWindow.removeEventListener('afterprint', onFrameAfterPrint);
-        };
-        frameWindow.addEventListener('afterprint', onFrameAfterPrint);
-        frameWindow.focus();
-        frameWindow.print();
-
-        window.setTimeout(() => {
-          if (!printStarted) {
-            restoreTitle();
-            setPrintHint(
-              'If the browser preview blocked the print popup, click Save HTML and open the downloaded invoice to print or Save as PDF.'
-            );
-          }
-        }, 700);
-        return;
-      } catch {
-        // Fall back to main-window @media print flow below
-      }
-    }
-
-    document.body.classList.add('invoice-print-active');
     const cleanupMain = () => {
-      printStarted = true;
+      if (cleanedUp) return;
+      cleanedUp = true;
       document.body.classList.remove('invoice-print-active');
-      restoreTitle();
-      window.removeEventListener('afterprint', cleanupMain);
+      document.title = previousTitle;
+      removeDynamicPageStyle();
+      window.removeEventListener('beforeprint', onBeforePrint);
+      window.removeEventListener('afterprint', onAfterPrint);
     };
-    window.addEventListener('afterprint', cleanupMain);
 
+    const onBeforePrint = () => {
+      printDialogDetected = true;
+    };
+
+    const onAfterPrint = () => {
+      printDialogDetected = true;
+      cleanupMain();
+    };
+
+    window.addEventListener('beforeprint', onBeforePrint);
+    window.addEventListener('afterprint', onAfterPrint);
+
+    let mainPrintThrew = false;
     try {
       window.focus();
       window.print();
     } catch {
+      mainPrintThrew = true;
+    }
+
+    if (mainPrintThrew) {
       cleanupMain();
-      setPrintHint(
-        'Unable to open print dialog automatically. Please use Save HTML to print or Save as PDF.'
-      );
+      void handleOpenPdfInBrowser(true);
       return;
     }
 
     window.setTimeout(() => {
-      if (!printStarted) {
-        const mediaPrintActive =
-          typeof window.matchMedia === 'function' && window.matchMedia('print').matches;
-        if (!mediaPrintActive) {
-          setPrintHint(
-            'If the browser preview blocked the print popup, click Save HTML and open the downloaded invoice to print or Save as PDF.'
-          );
-        }
+      const mediaPrintActive =
+        typeof window.matchMedia === 'function' && window.matchMedia('print').matches;
+      if (!printDialogDetected && !mediaPrintActive) {
+        cleanupMain();
+        void handleOpenPdfInBrowser(true);
       }
-    }, 700);
+    }, 650);
+  };
+
+  const handleCopySummary = async () => {
+    const lines = [
+      `${THESTEPS_CONTACT.brand} - Tax Invoice ${order.orderNumber}`,
+      `Date: ${formatInvoiceDate(order.orderDate)} | Status: ${getInvoicePaymentStatusLabel(order)}`,
+      `Customer: ${shipName}${shipPhone ? ` (${shipPhone})` : ''}`,
+      ship.detailedAddress ? `Address: ${ship.detailedAddress}${shipLocation ? `, ${shipLocation}` : ''}` : '',
+      '---',
+      ...items.map((item) => `${item.name} x${item.quantity} - ৳${Number(item.total || 0).toLocaleString()}`),
+      '---',
+      `Subtotal: ৳${Number(order.subtotal || 0).toLocaleString()}`,
+      Number(order.discount || 0) > 0 ? `Discount: -৳${Number(order.discount || 0).toLocaleString()}` : '',
+      `Delivery: ${Number(order.shippingFee || 0) === 0 ? 'FREE' : `৳${Number(order.shippingFee || 0).toLocaleString()}`}`,
+      `Grand Total: ৳${Number(order.grandTotal || 0).toLocaleString()}`
+    ].filter(Boolean);
+
+    try {
+      await navigator.clipboard.writeText(lines.join('\n'));
+      setCopiedSummary(true);
+      window.setTimeout(() => setCopiedSummary(false), 2000);
+    } catch {
+      setPrintHint('Unable to copy automatically. Please use Save HTML to export this invoice.');
+    }
   };
 
   const handleDownloadInvoice = () => {
@@ -320,13 +432,42 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ order, isOpen, onClo
               <span>Save HTML</span>
             </button>
 
+            {pdfPreview ? (
+              <a
+                href={pdfPreview.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 text-white hover:bg-emerald-500 border border-emerald-500 rounded-lg text-xs font-bold transition-colors cursor-pointer"
+                title="Open the real PDF in a new browser tab to print directly"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span>Open PDF in Browser</span>
+              </a>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void handleOpenPdfInBrowser(false)}
+                disabled={isGeneratingPdf}
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-neutral-800 text-white hover:bg-neutral-700 border border-neutral-700 disabled:opacity-70 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
+                title="Open PDF directly in browser without downloading"
+              >
+                {isGeneratingPdf ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <ExternalLink className="w-3.5 h-3.5" />
+                )}
+                <span>{isGeneratingPdf ? 'Preparing PDF…' : 'Open PDF'}</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={handlePrint}
               className="flex items-center gap-1.5 px-3 py-1.5 bg-white text-neutral-900 hover:bg-neutral-100 rounded-lg text-xs font-bold transition-colors cursor-pointer"
+              title="Send invoice directly to your printer"
             >
               <Printer className="w-3.5 h-3.5" />
-              <span>Print / Save PDF</span>
+              <span>Print</span>
             </button>
 
             <button
@@ -438,63 +579,108 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ order, isOpen, onClo
         )}
 
         {printHint && (
-          <div className="no-print bg-amber-50 border-b border-amber-200 px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3 text-xs text-amber-900">
+          <div className="no-print bg-emerald-50 border-b border-emerald-200 px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-950">
             <span>{printHint}</span>
-            <button
-              type="button"
-              onClick={handleDownloadInvoice}
-              className="px-2.5 py-1 rounded bg-amber-900 text-white font-semibold shrink-0 cursor-pointer"
-            >
-              Save HTML
-            </button>
-          </div>
-        )}
-
-        {/* Live WYSIWYG Print Previewer Desk OR Hidden Print Iframe */}
-        {previewEnabled ? (
-          <div className="no-print bg-neutral-200/85 p-4 sm:p-8 overflow-auto max-h-[75vh]">
-            <div
-              className="mx-auto bg-white shadow-xl ring-1 ring-neutral-300 rounded-sm overflow-hidden transition-[width,height] duration-150"
-              style={{
-                width: `${Math.round(paperWidthPx * scaleFactor)}px`,
-                height: `${Math.round(previewFrameHeight * scaleFactor)}px`,
-                maxWidth: zoomLevel <= 100 ? '100%' : undefined
-              }}
-            >
-              <div
-                style={{
-                  width: `${paperWidthPx}px`,
-                  height: `${previewFrameHeight}px`,
-                  transform: `scale(${scaleFactor})`,
-                  transformOrigin: 'top left'
-                }}
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {pdfPreview && (
+                <>
+                  <button
+                    type="button"
+                    onClick={clearPdfPreview}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-emerald-300 bg-white text-emerald-900 font-semibold hover:bg-emerald-100 cursor-pointer"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                    <span>Back to Preview</span>
+                  </button>
+                  <a
+                    href={pdfPreview.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-800 text-white font-semibold hover:bg-emerald-900 cursor-pointer"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span>Open PDF in Browser</span>
+                  </a>
+                </>
+              )}
+              <button
+                type="button"
+                onClick={handleCopySummary}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-emerald-300 bg-white text-emerald-900 font-semibold hover:bg-emerald-100 cursor-pointer"
               >
-                <iframe
-                  ref={printFrameRef}
-                  title={`Print Previewer ${order.orderNumber}`}
-                  srcDoc={previewHtml}
-                  onLoad={syncPreviewFrameHeight}
-                  className="w-full h-full border-0 bg-white block"
-                />
-              </div>
+                {copiedSummary ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>{copiedSummary ? 'Copied' : 'Copy Text'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleDownloadInvoice}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-neutral-300 bg-neutral-900 text-white font-semibold hover:bg-neutral-800 cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Save HTML</span>
+              </button>
             </div>
           </div>
-        ) : (
-          <iframe
-            ref={printFrameRef}
-            title={`Printable Invoice ${order.orderNumber}`}
-            srcDoc={previewHtml}
-            className="no-print invoice-hidden-print-frame fixed w-0 h-0 border-0 opacity-0 pointer-events-none"
-            aria-hidden="true"
-          />
         )}
 
-        {/* Standard React Sheet (displayed in Sheet View or during native Ctrl+P fallback) */}
+        {/* In-Browser PDF Page Viewer (always renders crisp pages — zero plugin block, zero auto-download) */}
+        {pdfPreview ? (
+          <div className="no-print bg-neutral-700 p-4 sm:p-6 overflow-auto max-h-[75vh] space-y-5">
+            {pdfPreview.pageDataUrls.map((src, idx) => (
+              <div
+                key={`pdf-page-${idx}`}
+                className="mx-auto bg-white shadow-2xl rounded-xs overflow-hidden"
+                style={{
+                  maxWidth: printFormat === 'thermal' ? '340px' : printFormat === 'a4-landscape' ? '960px' : '794px'
+                }}
+              >
+                <img
+                  src={src}
+                  alt={`PDF Invoice ${order.orderNumber} page ${idx + 1}`}
+                  className="w-full h-auto block"
+                />
+              </div>
+            ))}
+          </div>
+        ) : (
+          previewEnabled && (
+            <div className="no-print bg-neutral-200/85 p-4 sm:p-8 overflow-auto max-h-[75vh]">
+              <div
+                className="mx-auto bg-white shadow-xl ring-1 ring-neutral-300 rounded-sm overflow-hidden transition-[width,height] duration-150"
+                style={{
+                  width: `${Math.round(paperWidthPx * scaleFactor)}px`,
+                  height: `${Math.round(previewFrameHeight * scaleFactor)}px`,
+                  maxWidth: zoomLevel <= 100 ? '100%' : undefined
+                }}
+              >
+                <div
+                  style={{
+                    width: `${paperWidthPx}px`,
+                    height: `${previewFrameHeight}px`,
+                    transform: `scale(${scaleFactor})`,
+                    transformOrigin: 'top left'
+                  }}
+                >
+                  <iframe
+                    ref={printFrameRef}
+                    title={`Print Previewer ${order.orderNumber}`}
+                    srcDoc={previewHtml}
+                    onLoad={syncPreviewFrameHeight}
+                    className="w-full h-full border-0 bg-white block"
+                  />
+                </div>
+              </div>
+            </div>
+          )
+        )}
+
+        {/* Standard React Sheet (displayed in Sheet View and native Ctrl+P) */}
         <div
-          className={`${previewEnabled ? 'hidden print:block ' : ''}${
+          className={`${pdfPreview || previewEnabled ? 'hidden print:block ' : ''}${
             printFormat === 'thermal' ? 'p-5 text-[11px]' : 'p-6 sm:p-12'
           } text-neutral-900 bg-white`}
           id="printable-invoice"
+          data-print-format={printFormat}
         >
           {/* Header */}
           <div className="flex flex-col sm:flex-row justify-between items-start gap-6 border-b border-neutral-200 pb-8">
@@ -728,7 +914,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ order, isOpen, onClo
           {showFooter && (
             <div className="mt-12 pt-6 border-t border-neutral-200 text-center text-[11px] text-neutral-500 print-break-inside-avoid">
               <p className="font-semibold text-neutral-700">
-                Thank you for shopping with TheSteps Bangladesh (thesteps.com.bd).
+                {printSetup?.invoiceFooterNote || 'Thank you for shopping with TheSteps Bangladesh (thesteps.com.bd).'}
               </p>
               <p className="mt-0.5">
                 For exchange or inquiries, email {THESTEPS_CONTACT.email} or call{' '}

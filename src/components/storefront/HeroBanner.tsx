@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   ChevronRight,
   ChevronLeft,
@@ -8,9 +8,11 @@ import {
   Truck,
   Flame
 } from 'lucide-react';
-import { GARMENT_CATEGORIES } from '../../config/constants';
+import { GARMENT_CATEGORIES, INITIAL_HERO_BANNERS } from '../../config/constants';
 import { MEDIA_ASSETS } from '../../config/mediaAssets';
 import { useLanguage } from '../../context/LanguageContext';
+import { useStore } from '../../context/StoreContext';
+import { resolveHeroBannerImage } from '../../utils/heroBannerUtils';
 
 interface HeroBannerProps {
   selectedCategory: string;
@@ -19,36 +21,6 @@ interface HeroBannerProps {
   onOpenEpsOptions: () => void;
 }
 
-const HERO_SLIDES = [
-  {
-    id: 1,
-    badge: 'MEGA CAMPAIGN · UP TO 40% OFF',
-    title: 'TheSteps Bangladesh 11.11 Mega Electronics & Lifestyle Sale',
-    subtitle: 'Official Brand Warranty · Instant bKash, Nagad & Card Payments via EPS · 64-District Delivery',
-    cta: 'Shop Flash Deals',
-    category: 'mobile-gadgets',
-    image: MEDIA_ASSETS.heroTheStepsCampaign
-  },
-  {
-    id: 2,
-    badge: 'TECH & WEARABLES',
-    title: 'Titanium AMOLED Smart Watches & Hybrid ANC Earbuds',
-    subtitle: 'Direct factory pricing with 1-Year TheSteps Care+ replacement warranty.',
-    cta: 'Explore Gadgets',
-    category: 'audio-headphones',
-    image: MEDIA_ASSETS.prodSmartwatchPro
-  },
-  {
-    id: 3,
-    badge: 'AUTHENTIC BEAUTY & HOME',
-    title: '100% Authentic K-Beauty Skincare & Smart Home Living',
-    subtitle: 'Batch-verified skincare serums, air purifiers, and ergonomic furniture.',
-    cta: 'Explore Beauty',
-    category: 'health-beauty',
-    image: MEDIA_ASSETS.prodSkincareSerum
-  }
-];
-
 export const HeroBanner: React.FC<HeroBannerProps> = ({
   selectedCategory,
   onSelectCategory,
@@ -56,16 +28,36 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
   onOpenEpsOptions
 }) => {
   const { language } = useLanguage();
+  const { heroBanners } = useStore();
   const [slideIdx, setSlideIdx] = useState(0);
 
+  const slides = useMemo(() => {
+    const source = Array.isArray(heroBanners) && heroBanners.length > 0 ? heroBanners : INITIAL_HERO_BANNERS;
+    const activeOnly = source.filter((s) => s.isActive !== false);
+    const list = activeOnly.length > 0 ? activeOnly : source;
+    return [...list].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+  }, [heroBanners]);
+
   useEffect(() => {
+    if (slides.length <= 1) {
+      setSlideIdx(0);
+      return;
+    }
     const timer = setInterval(() => {
-      setSlideIdx((prev) => (prev + 1) % HERO_SLIDES.length);
+      setSlideIdx((prev) => (prev + 1) % slides.length);
     }, 6000);
     return () => clearInterval(timer);
-  }, []);
+  }, [slides.length]);
 
-  const currentSlide = HERO_SLIDES[slideIdx];
+  useEffect(() => {
+    if (slideIdx >= slides.length) {
+      setSlideIdx(0);
+    }
+  }, [slideIdx, slides.length]);
+
+  const safeIdx = slides.length > 0 ? slideIdx % slides.length : 0;
+  const currentSlide = slides[safeIdx] || INITIAL_HERO_BANNERS[0];
+  const resolvedImage = resolveHeroBannerImage(currentSlide.image, MEDIA_ASSETS);
 
   return (
     <section className="max-w-7xl mx-auto px-3 sm:px-6 pt-4 space-y-4">
@@ -96,7 +88,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
         {/* Right Multi-Slide Hero Carousel */}
         <div className="lg:col-span-9 relative rounded-[6px] overflow-hidden bg-[#292933] min-h-[290px] sm:min-h-[360px] flex items-center shadow-sm">
           <img
-            src={currentSlide.image}
+            src={resolvedImage}
             alt={currentSlide.title}
             className="absolute inset-0 w-full h-full object-cover object-center opacity-55 transition-all duration-500"
           />
@@ -119,7 +111,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <button
                 type="button"
-                onClick={() => onSelectCategory(currentSlide.category)}
+                onClick={() => onSelectCategory(currentSlide.category || 'all')}
                 className="px-5 py-2.5 bg-[#ff4300] hover:bg-[#d93800] text-white text-xs font-semibold rounded-[5px] cursor-pointer transition-colors"
               >
                 {currentSlide.cta}
@@ -134,38 +126,42 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
             </div>
           </div>
 
-          {/* Slide Navigation Controls */}
-          <button
-            type="button"
-            onClick={() => setSlideIdx((prev) => (prev - 1 + HERO_SLIDES.length) % HERO_SLIDES.length)}
-            className="hidden sm:flex absolute left-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/40 hover:bg-[#ff4300] text-white items-center justify-center cursor-pointer transition-colors"
-            aria-label="Previous slide"
-          >
-            <ChevronLeft className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setSlideIdx((prev) => (prev + 1) % HERO_SLIDES.length)}
-            className="hidden sm:flex absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/40 hover:bg-[#ff4300] text-white items-center justify-center cursor-pointer transition-colors"
-            aria-label="Next slide"
-          >
-            <ChevronRight className="w-4 h-4" />
-          </button>
-
-          {/* Dots */}
-          <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5 z-10">
-            {HERO_SLIDES.map((s, idx) => (
+          {slides.length > 1 && (
+            <>
+              {/* Slide Navigation Controls */}
               <button
-                key={s.id}
                 type="button"
-                onClick={() => setSlideIdx(idx)}
-                className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                  slideIdx === idx ? 'w-6 bg-[#ff4300]' : 'w-2 bg-white/40 hover:bg-white/70'
-                }`}
-                aria-label={`Slide ${idx + 1}`}
-              />
-            ))}
-          </div>
+                onClick={() => setSlideIdx((prev) => (prev - 1 + slides.length) % slides.length)}
+                className="hidden sm:flex absolute left-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/40 hover:bg-[#ff4300] text-white items-center justify-center cursor-pointer transition-colors"
+                aria-label="Previous slide"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setSlideIdx((prev) => (prev + 1) % slides.length)}
+                className="hidden sm:flex absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/40 hover:bg-[#ff4300] text-white items-center justify-center cursor-pointer transition-colors"
+                aria-label="Next slide"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+
+              {/* Dots */}
+              <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5 z-10">
+                {slides.map((s, idx) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => setSlideIdx(idx)}
+                    className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                      safeIdx === idx ? 'w-6 bg-[#ff4300]' : 'w-2 bg-white/40 hover:bg-white/70'
+                    }`}
+                    aria-label={`Slide ${idx + 1}`}
+                  />
+                ))}
+              </div>
+            </>
+          )}
         </div>
       </div>
 

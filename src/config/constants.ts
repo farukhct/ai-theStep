@@ -1,6 +1,13 @@
-import { Product, Supplier, Expense, Order, Coupon, ProductBid } from '../types';
+import { Product, Supplier, Expense, Order, Coupon, ProductBid, HeroBannerSlide, StoreCategory, WebsiteSettings } from '../types';
 import { MEDIA_ASSETS } from './mediaAssets';
-import { COUPONS_SEED, ORDERS_SEED, PRODUCTS_SEED } from './commerceSeed';
+import {
+  CATEGORIES_SEED,
+  COUPONS_SEED,
+  DEFAULT_WEBSITE_SETTINGS,
+  HERO_BANNERS_SEED,
+  ORDERS_SEED,
+  PRODUCTS_SEED
+} from './commerceSeed';
 
 export const BD_DIVISIONS = [
   'Dhaka',
@@ -27,9 +34,9 @@ export const BD_DISTRICTS_MAP: Record<string, string[]> = {
 export const THESTEPS_CONTACT = {
   brand: 'TheSteps',
   tagline: 'The Ultimate Online Shopping BD Experience',
-  address: 'Horogram Bazar, Rajpara, Rajshahi · Dhaka Hub: Uttara Sector-11',
-  phone: '01326052866',
-  phoneHours: '01326052866 (9am-6pm)',
+  address: 'Anandopur, Pukurpar, Ganda, Savar-1340',
+  phone: '01875381027',
+  phoneHours: '01726427751 (9am-6pm)',
   email: 'support@thesteps.com.bd'
 };
 
@@ -165,6 +172,12 @@ export const INITIAL_ORDERS: Order[] = ORDERS_SEED.map((order) => ({
 }));
 
 export const INITIAL_COUPONS: Coupon[] = COUPONS_SEED;
+
+export const INITIAL_HERO_BANNERS: HeroBannerSlide[] = HERO_BANNERS_SEED;
+
+export const INITIAL_CATEGORIES: StoreCategory[] = CATEGORIES_SEED;
+
+export const INITIAL_WEBSITE_SETTINGS: WebsiteSettings = DEFAULT_WEBSITE_SETTINGS;
 
 export const INITIAL_BIDS: ProductBid[] = [
   {

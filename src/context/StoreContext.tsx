@@ -5,9 +5,17 @@ import {
   setDoc,
   updateDoc,
   deleteDoc,
-  getDocs
+  deleteField,
+  getDocs,
+  type FieldValue
 } from 'firebase/firestore';
 import { auth, db, validateFirestoreConnection } from '../config/firebase';
+import {
+  dedupeProducts,
+  findProductConflict,
+  isDuplicateOfAny,
+  normalizeProductEntry
+} from '../utils/productUniqueness';
 import {
   Product,
   Order,
@@ -23,7 +31,13 @@ import {
   PaymentStatus,
   Coupon,
   ProductBid,
-  ProductReview
+  ProductReview,
+  HeroBannerSlide,
+  StoreCategory,
+  WebsiteSettings,
+  SupportMessage,
+  ReturnRequest,
+  ReturnStatus
 } from '../types';
 import {
   INITIAL_PRODUCTS,
@@ -31,7 +45,10 @@ import {
   INITIAL_SUPPLIERS,
   INITIAL_EXPENSES,
   INITIAL_COUPONS,
-  INITIAL_BIDS
+  INITIAL_BIDS,
+  INITIAL_HERO_BANNERS,
+  INITIAL_CATEGORIES,
+  INITIAL_WEBSITE_SETTINGS
 } from '../config/constants';
 import { useAuth } from './AuthContext';
 import { useCart } from './CartContext';
@@ -67,6 +84,13 @@ interface StoreContextType {
   auditLogs: AuditLog[];
   coupons: Coupon[];
   bids: ProductBid[];
+  heroBanners: HeroBannerSlide[];
+  categories: StoreCategory[];
+  websiteSettings: WebsiteSettings;
+  supportMessages: SupportMessage[];
+  returnRequests: ReturnRequest[];
+  wishlistIds: string[];
+  compareIds: string[];
   syncStatus: 'online' | 'offline' | 'syncing';
 
   // Product actions
@@ -121,7 +145,53 @@ interface StoreContextType {
     counterAmount?: number
   ) => Promise<void>;
   addCoupon: (coupon: Omit<Coupon, 'id' | 'usageCount'>) => Promise<void>;
+  updateCoupon: (couponId: string, updates: Partial<Omit<Coupon, 'id' | 'usageCount'>>) => Promise<void>;
+  deleteCoupon: (couponId: string) => Promise<void>;
   toggleCouponStatus: (couponId: string) => Promise<void>;
+
+  // Hero Banners
+  updateHeroBanners: (slides: HeroBannerSlide[]) => Promise<HeroBannerSlide[]>;
+  resetHeroBanners: () => Promise<HeroBannerSlide[]>;
+
+  // Categories, Settings & Support
+  saveCategories: (categories: StoreCategory[]) => Promise<StoreCategory[]>;
+  saveWebsiteSettings: (settings: Partial<WebsiteSettings>) => Promise<WebsiteSettings>;
+  submitSupportMessage: (payload: {
+    name: string;
+    email: string;
+    phone?: string;
+    subject: string;
+    orderNumber?: string;
+    message: string;
+  }) => Promise<SupportMessage>;
+  refreshSupportMessages: () => Promise<void>;
+  updateSupportMessageStatus: (id: string, status: SupportMessage['status'], adminNote?: string) => Promise<void>;
+
+  // Wishlist (works for both guests and signed-in users)
+  isWishlisted: (productId: string) => boolean;
+  toggleWishlistItem: (productId: string) => void;
+  clearWishlist: () => void;
+
+  // Product Comparison (up to 4 items)
+  isCompared: (productId: string) => boolean;
+  toggleCompareItem: (productId: string) => void;
+  clearCompare: () => void;
+
+  // Returns & Refunds
+  submitReturnRequest: (payload: {
+    orderNumber: string;
+    customerName?: string;
+    customerEmail?: string;
+    customerPhone?: string;
+    reason: string;
+    resolution: ReturnRequest['resolution'];
+    details: string;
+    refundMethod?: string;
+  }) => Promise<ReturnRequest>;
+  fetchMyReturnRequests: () => Promise<ReturnRequest[]>;
+  trackReturnRequest: (query: string) => Promise<ReturnRequest | null>;
+  refreshReturnRequests: () => Promise<void>;
+  updateReturnRequestStatus: (id: string, status: ReturnStatus, adminNote?: string) => Promise<void>;
 
   // Supplier & Purchasing
   addSupplier: (supplier: Omit<Supplier, 'id'>) => Promise<void>;
@@ -153,6 +223,9 @@ interface StoreContextType {
     expenses: Expense[];
     bids: ProductBid[];
     auditLogs: AuditLog[];
+    heroBanners: HeroBannerSlide[];
+    categories: StoreCategory[];
+    websiteSettings: WebsiteSettings;
   };
   restoreStoreSnapshot: (snapshot: {
     products?: Product[];
@@ -164,6 +237,9 @@ interface StoreContextType {
     expenses?: Expense[];
     bids?: ProductBid[];
     auditLogs?: AuditLog[];
+    heroBanners?: HeroBannerSlide[];
+    categories?: StoreCategory[];
+    websiteSettings?: WebsiteSettings;
   }) => Promise<{ firestoreSynced: number }>;
   pullFirestoreBackup: () => Promise<{
     products: Product[];
@@ -181,8 +257,36 @@ interface StoreContextType {
 
 const StoreContext = createContext<StoreContextType | null>(null);
 
+function stripUndefinedDeep<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value
+      .filter((item) => item !== undefined)
+      .map((item) => stripUndefinedDeep(item)) as unknown as T;
+  }
+  if (value !== null && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype) {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (v !== undefined) {
+        out[k] = stripUndefinedDeep(v);
+      }
+    }
+    return out as T;
+  }
+  return value;
+}
+
+function buildFirestoreUpdate(
+  updates: Record<string, unknown>
+): Record<string, unknown | FieldValue> {
+  const payload: Record<string, unknown | FieldValue> = {};
+  for (const [k, v] of Object.entries(updates)) {
+    payload[k] = v === undefined ? deleteField() : stripUndefinedDeep(v);
+  }
+  return payload;
+}
+
 export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { currentUser, isManager } = useAuth();
+  const { currentUser, isManager, toggleWishlist } = useAuth();
   const { reconcileCartWithProducts } = useCart();
   const fbUser = auth.currentUser;
   const { addToast, addNotification } = useNotification();
@@ -190,9 +294,30 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [products, setProducts] = useState<Product[]>(() => {
     const saved = localStorage.getItem('sd_products');
     if (saved) {
-      try { return JSON.parse(saved); } catch { /* ignore */ }
+      try {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          const { products: uniqueParsed, removedCount } = dedupeProducts(parsed);
+          const batchFlag = 'sd_catalog_batch_20261228_v2';
+          if (!localStorage.getItem(batchFlag)) {
+            const additions = INITIAL_PRODUCTS.filter(
+              (p) => Number(p.id.replace('prod-', '')) >= 9 && !isDuplicateOfAny(uniqueParsed, p)
+            );
+            const merged = additions.length > 0
+              ? dedupeProducts([...additions, ...uniqueParsed]).products
+              : uniqueParsed;
+            localStorage.setItem(batchFlag, '1');
+            localStorage.setItem('sd_products', JSON.stringify(merged));
+            return merged;
+          }
+          if (removedCount > 0) {
+            localStorage.setItem('sd_products', JSON.stringify(uniqueParsed));
+          }
+          return uniqueParsed;
+        }
+      } catch { /* ignore */ }
     }
-    return INITIAL_PRODUCTS;
+    return dedupeProducts(INITIAL_PRODUCTS).products;
   });
 
   const [orders, setOrders] = useState<Order[]>(() => {
@@ -293,6 +418,83 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return INITIAL_BIDS;
   });
 
+  const [heroBanners, setHeroBanners] = useState<HeroBannerSlide[]>(() => {
+    const saved = localStorage.getItem('sd_hero_banners');
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      } catch { /* ignore */ }
+    }
+    return INITIAL_HERO_BANNERS;
+  });
+
+  const [categories, setCategories] = useState<StoreCategory[]>(() => {
+    const saved = localStorage.getItem('sd_categories');
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      } catch { /* ignore */ }
+    }
+    return INITIAL_CATEGORIES;
+  });
+
+  const [websiteSettings, setWebsiteSettings] = useState<WebsiteSettings>(() => {
+    const saved = localStorage.getItem('sd_website_settings');
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (parsed && typeof parsed === 'object') return { ...INITIAL_WEBSITE_SETTINGS, ...parsed };
+      } catch { /* ignore */ }
+    }
+    return INITIAL_WEBSITE_SETTINGS;
+  });
+
+  const [supportMessages, setSupportMessages] = useState<SupportMessage[]>(() => {
+    const saved = localStorage.getItem('sd_support_messages');
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      } catch { /* ignore */ }
+    }
+    return [];
+  });
+
+  const [wishlistIds, setWishlistIds] = useState<string[]>(() => {
+    const saved = localStorage.getItem('sd_wishlist');
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed.filter((id) => typeof id === 'string');
+      } catch { /* ignore */ }
+    }
+    return [];
+  });
+
+  const [compareIds, setCompareIds] = useState<string[]>(() => {
+    const saved = localStorage.getItem('sd_compare');
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed.filter((id) => typeof id === 'string').slice(0, 4);
+      } catch { /* ignore */ }
+    }
+    return [];
+  });
+
+  const [returnRequests, setReturnRequests] = useState<ReturnRequest[]>(() => {
+    const saved = localStorage.getItem('sd_returns');
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      } catch { /* ignore */ }
+    }
+    return [];
+  });
+
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>(() => {
     const saved = localStorage.getItem('sd_audit_logs');
     if (saved) {
@@ -350,6 +552,102 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, [bids]);
 
   useEffect(() => {
+    localStorage.setItem('sd_hero_banners', JSON.stringify(heroBanners));
+  }, [heroBanners]);
+
+  useEffect(() => {
+    localStorage.setItem('sd_categories', JSON.stringify(categories));
+  }, [categories]);
+
+  useEffect(() => {
+    localStorage.setItem('sd_website_settings', JSON.stringify(websiteSettings));
+  }, [websiteSettings]);
+
+  useEffect(() => {
+    localStorage.setItem('sd_support_messages', JSON.stringify(supportMessages));
+  }, [supportMessages]);
+
+  useEffect(() => {
+    localStorage.setItem('sd_wishlist', JSON.stringify(wishlistIds));
+  }, [wishlistIds]);
+
+  useEffect(() => {
+    localStorage.setItem('sd_compare', JSON.stringify(compareIds));
+  }, [compareIds]);
+
+  useEffect(() => {
+    localStorage.setItem('sd_returns', JSON.stringify(returnRequests));
+  }, [returnRequests]);
+
+  // Merge user profile wishlist on sign-in
+  useEffect(() => {
+    if (currentUser?.savedWishlist && Array.isArray(currentUser.savedWishlist) && currentUser.savedWishlist.length > 0) {
+      setWishlistIds((prev) => Array.from(new Set([...currentUser.savedWishlist!, ...prev])));
+    }
+  }, [currentUser?.uid]);
+
+  useEffect(() => {
+    let active = true;
+    apiRequest<{ slides?: HeroBannerSlide[] }>('/api/commerce/hero-banners')
+      .then((res) => {
+        if (active && Array.isArray(res?.slides) && res.slides.length > 0) {
+          setHeroBanners(res.slides);
+        }
+      })
+      .catch(() => { /* fallback */ });
+
+    apiRequest<{ categories?: StoreCategory[] }>('/api/commerce/categories')
+      .then((res) => {
+        if (active && Array.isArray(res?.categories) && res.categories.length > 0) {
+          setCategories(res.categories);
+        }
+      })
+      .catch(() => { /* fallback */ });
+
+    apiRequest<{ settings?: WebsiteSettings }>('/api/commerce/settings')
+      .then((res) => {
+        if (active && res?.settings) {
+          setWebsiteSettings((prev) => ({ ...prev, ...res.settings }));
+        }
+      })
+      .catch(() => { /* fallback */ });
+
+    apiRequest<{ coupons?: Coupon[] }>('/api/commerce/coupons')
+      .then((res) => {
+        if (active && Array.isArray(res?.coupons) && res.coupons.length > 0) {
+          setCoupons(res.coupons);
+        }
+      })
+      .catch(() => { /* fallback */ });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isManager) return;
+    let active = true;
+    apiRequest<{ messages?: SupportMessage[] }>('/api/commerce/support-messages')
+      .then((res) => {
+        if (active && Array.isArray(res?.messages)) {
+          setSupportMessages(res.messages);
+        }
+      })
+      .catch(() => { /* fallback */ });
+    apiRequest<{ returns?: ReturnRequest[] }>('/api/commerce/returns')
+      .then((res) => {
+        if (active && Array.isArray(res?.returns)) {
+          setReturnRequests(res.returns);
+        }
+      })
+      .catch(() => { /* fallback */ });
+    return () => {
+      active = false;
+    };
+  }, [isManager]);
+
+  useEffect(() => {
     localStorage.setItem('sd_audit_logs', JSON.stringify(auditLogs));
   }, [auditLogs]);
 
@@ -380,8 +678,19 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         }
         const productsSnap = await getDocs(collection(db, 'products'));
         if (productsSnap.empty && fbUser && isManager) {
-          for (const p of INITIAL_PRODUCTS) {
-            await setDoc(doc(db, 'products', p.id), p);
+          for (const p of dedupeProducts(INITIAL_PRODUCTS).products) {
+            await setDoc(doc(db, 'products', p.id), stripUndefinedDeep(p));
+          }
+        } else if (!productsSnap.empty && fbUser && isManager) {
+          const cloudProducts = productsSnap.docs.map((snap) => ({
+            ...(snap.data() as Product),
+            id: snap.id
+          }));
+          const { removedIds } = dedupeProducts(cloudProducts);
+          if (removedIds.length > 0) {
+            for (const dupId of removedIds) {
+              await deleteDoc(doc(db, 'products', dupId));
+            }
           }
         }
         if (isMounted) setSyncStatus('online');
@@ -395,7 +704,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return () => { isMounted = false; };
   }, [fbUser, isManager]);
 
-  // --- Product Management ---
+  // --- Product & Storefront Banner Management ---
   const assertManagerAccess = (actionName: string) => {
     if (!isManager) {
       addToast('Access Restricted', `Only authorized administrators can ${actionName}.`, 'error');
@@ -403,18 +712,78 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   };
 
+  const updateHeroBanners = async (slides: HeroBannerSlide[]): Promise<HeroBannerSlide[]> => {
+    assertManagerAccess('update hero banners');
+    try {
+      const res = await apiRequest<{ slides: HeroBannerSlide[] }>('/api/commerce/hero-banners', {
+        method: 'PUT',
+        body: { slides }
+      });
+      const updated = Array.isArray(res?.slides) && res.slides.length > 0 ? res.slides : slides;
+      setHeroBanners(updated);
+      addAuditLog(
+        'UPDATE_HERO_BANNERS',
+        'Storefront',
+        'hero-banners',
+        `Published ${updated.length} storefront hero banner slide(s).`
+      );
+      addToast('Hero Banners Published', 'Storefront hero banner updated successfully.', 'success');
+      return updated;
+    } catch (err: any) {
+      if (err instanceof ApiError && (err.status === 401 || err.status === 403 || err.status === 400)) {
+        addToast('Hero Banner Update Failed', err.message, 'error');
+        throw err;
+      }
+      throw err;
+    }
+  };
+
+  const resetHeroBanners = async (): Promise<HeroBannerSlide[]> => {
+    assertManagerAccess('reset hero banners');
+    const res = await apiRequest<{ slides: HeroBannerSlide[] }>('/api/commerce/hero-banners/reset', {
+      method: 'POST'
+    });
+    const slides = Array.isArray(res?.slides) && res.slides.length > 0 ? res.slides : INITIAL_HERO_BANNERS;
+    setHeroBanners(slides);
+    addAuditLog(
+      'RESET_HERO_BANNERS',
+      'Storefront',
+      'hero-banners',
+      'Restored storefront hero banners to default campaign slides.'
+    );
+    addToast('Hero Banners Reset', 'Default campaign hero banners restored.', 'info');
+    return slides;
+  };
+
   const addProduct = async (productData: Omit<Product, 'id' | 'createdAt' | 'updatedAt'>): Promise<string> => {
     assertManagerAccess('add products');
-    const id = `prod-${Date.now()}`;
-    const newProduct: Product = {
-      ...productData,
-      id,
-      shopName: productData.shopName || currentUser?.shopName || 'TheSteps Official',
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString()
-    };
+    const conflict = findProductConflict(products, productData);
+    if (conflict) {
+      const msg = `A unique product is required — ${conflict.field.toUpperCase()} "${conflict.value}" is already used by "${conflict.existingProductName}".`;
+      addToast('Duplicate Product Blocked', msg, 'error');
+      throw new Error(msg);
+    }
 
-    setProducts((prev) => [newProduct, ...prev]);
+    const id = `prod-${Date.now()}`;
+    const newProduct: Product = stripUndefinedDeep(
+      normalizeProductEntry({
+        ...productData,
+        id,
+        shopName: productData.shopName || currentUser?.shopName || 'TheSteps Official',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      })
+    );
+
+    if (fbUser) {
+      try {
+        await setDoc(doc(db, 'products', id), newProduct);
+      } catch (e) {
+        handleFirestoreError(e, OperationType.CREATE, `products/${id}`);
+      }
+    }
+
+    setProducts((prev) => dedupeProducts([newProduct, ...prev]).products);
 
     newProduct.variants.forEach((v) => {
       const tx: InventoryTransaction = {
@@ -439,34 +808,47 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     addAuditLog('CREATE_PRODUCT', 'Product', id, `Added product ${newProduct.name} (SKU: ${newProduct.sku})`);
     addToast('Product Published', `${newProduct.name} is now live on TheSteps.`, 'success');
 
-    if (fbUser) {
-      try {
-        await setDoc(doc(db, 'products', id), newProduct);
-      } catch (e) {
-        handleFirestoreError(e, OperationType.CREATE, `products/${id}`);
-      }
-    }
-
     return id;
   };
 
   const updateProduct = async (id: string, updates: Partial<Product>) => {
     assertManagerAccess('update products');
-    const updatedTimestamp = new Date().toISOString();
-    setProducts((prev) =>
-      prev.map((p) => (p.id === id ? { ...p, ...updates, updatedAt: updatedTimestamp } : p))
-    );
+    const existing = products.find((p) => p.id === id);
+    if (existing) {
+      const candidate = { ...existing, ...updates };
+      const conflict = findProductConflict(products, candidate, id);
+      if (conflict) {
+        const msg = `Cannot save duplicate ${conflict.field.toUpperCase()} "${conflict.value}" — already used by "${conflict.existingProductName}".`;
+        addToast('Duplicate Product Blocked', msg, 'error');
+        throw new Error(msg);
+      }
+    }
 
-    addAuditLog('UPDATE_PRODUCT', 'Product', id, `Updated product fields: ${Object.keys(updates).join(', ')}`);
-    addToast('Product Updated', 'Catalog changes saved successfully.', 'info');
+    const updatedTimestamp = new Date().toISOString();
 
     if (fbUser) {
       try {
-        await updateDoc(doc(db, 'products', id), { ...updates, updatedAt: updatedTimestamp });
+        await updateDoc(
+          doc(db, 'products', id),
+          buildFirestoreUpdate({ ...updates, updatedAt: updatedTimestamp })
+        );
       } catch (e) {
         handleFirestoreError(e, OperationType.UPDATE, `products/${id}`);
       }
     }
+
+    setProducts((prev) =>
+      dedupeProducts(
+        prev.map((p) =>
+          p.id === id
+            ? stripUndefinedDeep(normalizeProductEntry({ ...p, ...updates, updatedAt: updatedTimestamp }))
+            : p
+        )
+      ).products
+    );
+
+    addAuditLog('UPDATE_PRODUCT', 'Product', id, `Updated product fields: ${Object.keys(updates).join(', ')}`);
+    addToast('Product Updated', 'Catalog changes saved successfully.', 'info');
   };
 
   const deleteProduct = async (id: string) => {
@@ -783,10 +1165,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     if (fbUser && fbUser.emailVerified) {
       try {
-        await setDoc(doc(db, 'orders', newOrder.id), {
-          ...newOrder,
-          customerId: fbUser.uid
-        });
+        await setDoc(
+          doc(db, 'orders', newOrder.id),
+          stripUndefinedDeep({
+            ...newOrder,
+            customerId: fbUser.uid
+          })
+        );
       } catch (e) {
         console.warn('Firestore order sync skipped:', e);
       }
@@ -985,7 +1370,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     if (fbUser) {
       try {
-        await setDoc(doc(db, 'bids', newBid.id), newBid);
+        await setDoc(doc(db, 'bids', newBid.id), stripUndefinedDeep(newBid));
       } catch (e) {
         console.warn('Bid remote sync skipped:', e);
       }
@@ -1009,10 +1394,28 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   const addCoupon = async (couponData: Omit<Coupon, 'id' | 'usageCount'>) => {
-    const newCoupon: Coupon = {
+    const payload = {
       ...couponData,
+      code: couponData.code.trim().toUpperCase()
+    };
+    try {
+      const res = await apiRequest<{ coupon: Coupon }>('/api/commerce/coupons', {
+        method: 'POST',
+        body: payload
+      });
+      setCoupons((prev) => [res.coupon, ...prev.filter((c) => c.id !== res.coupon.id)]);
+      addAuditLog('CREATE_COUPON', 'Coupon', res.coupon.code, `Created voucher ${res.coupon.code}`);
+      addToast('Voucher Created', `Promo code ${res.coupon.code} is now active.`, 'success');
+      return;
+    } catch (err: any) {
+      if (err instanceof ApiError && err.status >= 400 && err.status < 500) {
+        addToast('Voucher Failed', err.message, 'error');
+        throw err;
+      }
+    }
+    const newCoupon: Coupon = {
+      ...payload,
       id: `coup-${Date.now().toString().slice(-5)}`,
-      code: couponData.code.toUpperCase(),
       usageCount: 0
     };
     setCoupons((prev) => [newCoupon, ...prev]);
@@ -1020,10 +1423,221 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     addToast('Voucher Created', `Promo code ${newCoupon.code} is now active.`, 'success');
   };
 
+  const updateCoupon = async (couponId: string, updates: Partial<Omit<Coupon, 'id' | 'usageCount'>>) => {
+    try {
+      const res = await apiRequest<{ coupon: Coupon }>(`/api/commerce/coupons/${couponId}`, {
+        method: 'PATCH',
+        body: updates
+      });
+      setCoupons((prev) => prev.map((c) => (c.id === couponId ? res.coupon : c)));
+      addToast('Voucher Updated', `Updated ${res.coupon.code}.`, 'success');
+      return;
+    } catch (err: any) {
+      if (err instanceof ApiError && err.status >= 400 && err.status < 500) {
+        addToast('Update Failed', err.message, 'error');
+        throw err;
+      }
+    }
+    setCoupons((prev) => prev.map((c) => (c.id === couponId ? { ...c, ...updates } : c)));
+    addToast('Voucher Updated', 'Changes saved locally.', 'info');
+  };
+
+  const deleteCoupon = async (couponId: string) => {
+    try {
+      await apiRequest(`/api/commerce/coupons/${couponId}`, { method: 'DELETE' });
+    } catch (err: any) {
+      if (err instanceof ApiError && err.status >= 400 && err.status < 500) {
+        addToast('Delete Failed', err.message, 'error');
+        throw err;
+      }
+    }
+    setCoupons((prev) => prev.filter((c) => c.id !== couponId));
+    addToast('Voucher Removed', 'Coupon deleted from active promotions.', 'info');
+  };
+
   const toggleCouponStatus = async (couponId: string) => {
-    setCoupons((prev) =>
-      prev.map((c) => (c.id === couponId ? { ...c, isActive: !c.isActive } : c))
+    const existing = coupons.find((c) => c.id === couponId);
+    if (!existing) return;
+    await updateCoupon(couponId, { isActive: !existing.isActive });
+  };
+
+  const saveCategories = async (nextCategories: StoreCategory[]): Promise<StoreCategory[]> => {
+    assertManagerAccess('manage categories');
+    const res = await apiRequest<{ categories: StoreCategory[] }>('/api/commerce/categories', {
+      method: 'PUT',
+      body: { categories: nextCategories }
+    });
+    const saved = Array.isArray(res?.categories) ? res.categories : nextCategories;
+    setCategories(saved);
+    addAuditLog('UPDATE_CATEGORIES', 'Catalog', 'categories', `Updated ${saved.length} store categories.`);
+    addToast('Categories Saved', 'Storefront departments updated.', 'success');
+    return saved;
+  };
+
+  const saveWebsiteSettings = async (updates: Partial<WebsiteSettings>): Promise<WebsiteSettings> => {
+    assertManagerAccess('update website settings');
+    const res = await apiRequest<{ settings: WebsiteSettings }>('/api/commerce/settings', {
+      method: 'PUT',
+      body: { settings: updates }
+    });
+    const saved = res?.settings ? res.settings : { ...websiteSettings, ...updates };
+    setWebsiteSettings(saved);
+    addAuditLog('UPDATE_SETTINGS', 'Settings', 'website-settings', `Updated website settings (${saved.siteName}).`);
+    addToast('Settings Saved', 'Storefront website settings are now live.', 'success');
+    return saved;
+  };
+
+  const submitSupportMessage = async (payload: {
+    name: string;
+    email: string;
+    phone?: string;
+    subject: string;
+    orderNumber?: string;
+    message: string;
+  }): Promise<SupportMessage> => {
+    const res = await apiRequest<{ ticket: SupportMessage }>('/api/commerce/support-messages', {
+      method: 'POST',
+      body: payload
+    });
+    setSupportMessages((prev) => [res.ticket, ...prev]);
+    addNotification('New Support Request', `${res.ticket.name}: ${res.ticket.subject}`, 'system');
+    addToast('Message Sent', `Support ticket ${res.ticket.ticketNumber} created. We will reply shortly.`, 'success');
+    return res.ticket;
+  };
+
+  const refreshSupportMessages = async () => {
+    if (!isManager) return;
+    try {
+      const res = await apiRequest<{ messages: SupportMessage[] }>('/api/commerce/support-messages');
+      if (Array.isArray(res?.messages)) setSupportMessages(res.messages);
+    } catch { /* ignore */ }
+  };
+
+  const updateSupportMessageStatus = async (
+    id: string,
+    status: SupportMessage['status'],
+    adminNote?: string
+  ) => {
+    assertManagerAccess('update support tickets');
+    const res = await apiRequest<{ ticket: SupportMessage }>(`/api/commerce/support-messages/${id}`, {
+      method: 'PATCH',
+      body: { status, adminNote }
+    });
+    setSupportMessages((prev) => prev.map((m) => (m.id === id ? res.ticket : m)));
+    addToast('Ticket Updated', `Marked ${res.ticket.ticketNumber} as ${status.replace('_', ' ')}.`, 'info');
+  };
+
+  const isWishlisted = (productId: string) => wishlistIds.includes(productId);
+
+  const toggleWishlistItem = (productId: string) => {
+    const exists = wishlistIds.includes(productId);
+    const next = exists ? wishlistIds.filter((id) => id !== productId) : [productId, ...wishlistIds];
+    setWishlistIds(next);
+    if (currentUser) {
+      toggleWishlist(productId).catch(() => { /* local wishlist already saved */ });
+    }
+    addToast(
+      exists ? 'Removed from Wishlist' : 'Saved to Wishlist',
+      exists ? 'Item removed from your saved list.' : 'You can review this item anytime in Wishlist.',
+      'info'
     );
+  };
+
+  const clearWishlist = () => {
+    setWishlistIds([]);
+    addToast('Wishlist Cleared', 'All saved items have been removed.', 'info');
+  };
+
+  const isCompared = (productId: string) => compareIds.includes(productId);
+
+  const toggleCompareItem = (productId: string) => {
+    if (compareIds.includes(productId)) {
+      setCompareIds(compareIds.filter((id) => id !== productId));
+      addToast('Removed from Compare', 'Item removed from side-by-side comparison.', 'info');
+      return;
+    }
+    if (compareIds.length >= 4) {
+      addToast('Compare Limit Reached', 'You can compare up to 4 products at a time.', 'warning');
+      return;
+    }
+    setCompareIds([...compareIds, productId]);
+    addToast('Added to Compare', 'Open Compare to inspect specs side by side.', 'success');
+  };
+
+  const clearCompare = () => {
+    setCompareIds([]);
+    addToast('Comparison Cleared', 'All items removed from comparison.', 'info');
+  };
+
+  const submitReturnRequest = async (payload: {
+    orderNumber: string;
+    customerName?: string;
+    customerEmail?: string;
+    customerPhone?: string;
+    reason: string;
+    resolution: ReturnRequest['resolution'];
+    details: string;
+    refundMethod?: string;
+  }): Promise<ReturnRequest> => {
+    const res = await apiRequest<{ returnRequest: ReturnRequest }>('/api/commerce/returns', {
+      method: 'POST',
+      body: payload
+    });
+    setReturnRequests((prev) => [res.returnRequest, ...prev.filter((r) => r.id !== res.returnRequest.id)]);
+    addNotification('Return Request Received', `${res.returnRequest.returnNumber} for ${res.returnRequest.orderNumber}`, 'order');
+    addToast('Return Submitted', `Return ${res.returnRequest.returnNumber} has been created.`, 'success');
+    return res.returnRequest;
+  };
+
+  const fetchMyReturnRequests = async (): Promise<ReturnRequest[]> => {
+    try {
+      const res = await apiRequest<{ returns: ReturnRequest[] }>('/api/commerce/returns/mine');
+      if (Array.isArray(res?.returns)) {
+        setReturnRequests(res.returns);
+        return res.returns;
+      }
+    } catch { /* fallback */ }
+    return [];
+  };
+
+  const trackReturnRequest = async (query: string): Promise<ReturnRequest | null> => {
+    try {
+      const res = await apiRequest<{ returnRequest: ReturnRequest }>(`/api/commerce/returns/track/${encodeURIComponent(query.trim())}`);
+      return res?.returnRequest || null;
+    } catch {
+      return returnRequests.find(
+        (r) =>
+          r.returnNumber.toUpperCase() === query.trim().toUpperCase() ||
+          r.orderNumber.toUpperCase() === query.trim().toUpperCase()
+      ) || null;
+    }
+  };
+
+  const refreshReturnRequests = async () => {
+    if (!isManager) return;
+    try {
+      const res = await apiRequest<{ returns: ReturnRequest[] }>('/api/commerce/returns');
+      if (Array.isArray(res?.returns)) setReturnRequests(res.returns);
+    } catch { /* ignore */ }
+  };
+
+  const updateReturnRequestStatus = async (id: string, status: ReturnStatus, adminNote?: string) => {
+    assertManagerAccess('manage return requests');
+    const res = await apiRequest<{ returnRequest: ReturnRequest }>(`/api/commerce/returns/${id}`, {
+      method: 'PATCH',
+      body: { status, adminNote }
+    });
+    setReturnRequests((prev) => prev.map((r) => (r.id === id ? res.returnRequest : r)));
+    if (status === 'refunded') {
+      setOrders((prev) =>
+        prev.map((o) =>
+          o.id === res.returnRequest.orderId
+            ? { ...o, orderStatus: 'refunded', paymentStatus: 'refunded' }
+            : o
+        )
+      );
+    }
+    addToast('Return Updated', `${res.returnRequest.returnNumber} marked as ${status.replace('_', ' ')}.`, 'info');
   };
 
   // --- Suppliers & Purchases ---
@@ -1292,7 +1906,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     purchaseOrders,
     expenses,
     bids,
-    auditLogs
+    auditLogs,
+    heroBanners,
+    categories,
+    websiteSettings
   });
 
   const syncFirestoreCollections = async (): Promise<{ docCount: number }> => {
@@ -1306,7 +1923,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       for (const item of items) {
         if (!item?.id) continue;
         try {
-          await setDoc(doc(db, colName, item.id), item);
+          await setDoc(doc(db, colName, item.id), stripUndefinedDeep(item));
           docCount += 1;
         } catch (err) {
           handleFirestoreError(err, OperationType.WRITE, `${colName}/${item.id}`);
@@ -1380,12 +1997,16 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     expenses?: Expense[];
     bids?: ProductBid[];
     auditLogs?: AuditLog[];
+    heroBanners?: HeroBannerSlide[];
+    categories?: StoreCategory[];
+    websiteSettings?: WebsiteSettings;
   }): Promise<{ firestoreSynced: number }> => {
     assertManagerAccess('restore database snapshot');
 
     if (Array.isArray(snapshot.products)) {
-      setProducts(snapshot.products);
-      localStorage.setItem('sd_products', JSON.stringify(snapshot.products));
+      const uniqueSnapshotProducts = dedupeProducts(snapshot.products).products;
+      setProducts(uniqueSnapshotProducts);
+      localStorage.setItem('sd_products', JSON.stringify(uniqueSnapshotProducts));
     }
     if (Array.isArray(snapshot.orders)) {
       setOrders(snapshot.orders);
@@ -1415,6 +2036,19 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setBids(snapshot.bids);
       localStorage.setItem('sd_bids', JSON.stringify(snapshot.bids));
     }
+    if (Array.isArray(snapshot.heroBanners) && snapshot.heroBanners.length > 0) {
+      setHeroBanners(snapshot.heroBanners);
+      localStorage.setItem('sd_hero_banners', JSON.stringify(snapshot.heroBanners));
+    }
+    if (Array.isArray(snapshot.categories) && snapshot.categories.length > 0) {
+      setCategories(snapshot.categories);
+      localStorage.setItem('sd_categories', JSON.stringify(snapshot.categories));
+    }
+    if (snapshot.websiteSettings && typeof snapshot.websiteSettings === 'object') {
+      const merged = { ...INITIAL_WEBSITE_SETTINGS, ...snapshot.websiteSettings };
+      setWebsiteSettings(merged);
+      localStorage.setItem('sd_website_settings', JSON.stringify(merged));
+    }
     if (Array.isArray(snapshot.auditLogs)) {
       setAuditLogs((prev) => {
         const merged = new Map<string, AuditLog>();
@@ -1435,7 +2069,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         for (const row of rows) {
           if (!row?.id) continue;
           try {
-            await setDoc(doc(db, colName, row.id), row);
+            await setDoc(doc(db, colName, row.id), stripUndefinedDeep(row));
             firestoreSynced += 1;
           } catch (err) {
             handleFirestoreError(err, OperationType.WRITE, `${colName}/${row.id}`);
@@ -1507,6 +2141,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         auditLogs,
         coupons,
         bids,
+        heroBanners,
+        categories,
+        websiteSettings,
+        supportMessages,
+        returnRequests,
+        wishlistIds,
+        compareIds,
         syncStatus,
         addProduct,
         updateProduct,
@@ -1519,7 +2160,27 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         submitBid,
         respondToBid,
         addCoupon,
+        updateCoupon,
+        deleteCoupon,
         toggleCouponStatus,
+        updateHeroBanners,
+        resetHeroBanners,
+        saveCategories,
+        saveWebsiteSettings,
+        submitSupportMessage,
+        refreshSupportMessages,
+        updateSupportMessageStatus,
+        isWishlisted,
+        toggleWishlistItem,
+        clearWishlist,
+        isCompared,
+        toggleCompareItem,
+        clearCompare,
+        submitReturnRequest,
+        fetchMyReturnRequests,
+        trackReturnRequest,
+        refreshReturnRequests,
+        updateReturnRequestStatus,
         addSupplier,
         createPurchaseOrder,
         receivePurchaseOrder,

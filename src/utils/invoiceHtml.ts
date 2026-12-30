@@ -22,9 +22,9 @@ export interface InvoiceContactInfo {
 export const DEFAULT_INVOICE_CONTACT: InvoiceContactInfo = {
   brand: 'TheSteps',
   tagline: 'The Ultimate Online Shopping BD Experience',
-  address: 'Horogram Bazar, Rajpara, Rajshahi · Dhaka Hub: Uttara Sector-11',
-  phone: '01326052866',
-  phoneHours: '01326052866 (9am-6pm)',
+  address: 'Anandopur, Pukurpar, Ganda, Savar-1340',
+  phone: '01875381027',
+  phoneHours: '01726427751 (9am-6pm)',
   email: 'support@thesteps.com.bd'
 };
 

@@ -10,7 +10,7 @@ import {
   Search,
   Lock
 } from 'lucide-react';
-import { apiRequest } from '../../../services/apiClient';
+import { apiRequest, ApiError } from '../../../services/apiClient';
 import { useAuth } from '../../../context/AuthContext';
 import { useNotification } from '../../../context/NotificationContext';
 import {
@@ -26,7 +26,7 @@ interface SecurityOperationsViewProps {
 }
 
 export const SecurityOperationsView: React.FC<SecurityOperationsViewProps> = ({ section }) => {
-  const { hasPermission } = useAuth();
+  const { hasPermission, refreshSessionUser } = useAuth();
   const { addToast } = useNotification();
 
   const [sessions, setSessions] = useState<UserSessionRecord[]>([]);
@@ -67,9 +67,14 @@ export const SecurityOperationsView: React.FC<SecurityOperationsViewProps> = ({ 
         setSettings(res.settings);
       }
     } catch (err: any) {
+      if (err instanceof ApiError && err.status === 401) {
+        addToast('Session Expired', 'Please sign in again to access security settings.', 'warning');
+        refreshSessionUser().catch(() => { /* handled by auth guard */ });
+        return;
+      }
       addToast('Load Failed', err.message || 'Insufficient permission or network error.', 'error');
     }
-  }, [section, failedOnly, auditSearch, auditModule, auditResult, addToast]);
+  }, [section, failedOnly, auditSearch, auditModule, auditResult, addToast, refreshSessionUser]);
 
   useEffect(() => {
     loadSection();

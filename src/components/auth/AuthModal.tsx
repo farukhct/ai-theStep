@@ -49,7 +49,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   } = useAuth();
   const { addToast } = useNotification();
 
-  const [guestTab, setGuestTab] = useState<'signin' | 'register' | 'verify'>(initialMode);
+  const [guestTab, setGuestTab] = useState<'signin' | 'register' | 'verify' | 'forgot' | 'reset'>(initialMode);
   const [accountTab, setAccountTab] = useState<'profile' | 'security'>('profile');
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
 
@@ -61,7 +61,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [mfaStep, setMfaStep] = useState(false);
   const [mfaCode, setMfaCode] = useState('');
   const [authError, setAuthError] = useState('');
+  const [authNotice, setAuthNotice] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Forgot / Reset Password state
+  const [forgotIdentifier, setForgotIdentifier] = useState('');
+  const [resetTokenInput, setResetTokenInput] = useState('');
+  const [resetNewPassword, setResetNewPassword] = useState('');
+  const [resetConfirmPassword, setResetConfirmPassword] = useState('');
+  const [showResetPassword, setShowResetPassword] = useState(false);
 
   // Register state
   const [regName, setRegName] = useState('');
@@ -81,8 +89,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     if (isOpen) {
       setGuestTab(initialMode);
       setAuthError('');
+      setAuthNotice('');
       setMfaStep(false);
       setMfaCode('');
+      setResetTokenInput('');
+      setResetNewPassword('');
+      setResetConfirmPassword('');
       setAccountTab('profile');
     }
   }, [isOpen, initialMode]);
@@ -217,6 +229,65 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
   };
 
+  const handleForgotPasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError('');
+    setAuthNotice('');
+    setIsSubmitting(true);
+    try {
+      const res = await apiRequest<{ message: string; resetTokenPreview?: string }>(
+        '/api/auth/forgot-password',
+        {
+          method: 'POST',
+          body: { identifier: forgotIdentifier.trim() }
+        }
+      );
+      if (res.resetTokenPreview) {
+        setResetTokenInput(res.resetTokenPreview);
+        setAuthNotice('Reset token issued. Enter your new password below.');
+        setGuestTab('reset');
+      } else {
+        setAuthNotice(res.message);
+      }
+    } catch (err: any) {
+      setAuthError(err?.message || 'Unable to process password reset request.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleResetPasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError('');
+    setAuthNotice('');
+    if (resetNewPassword !== resetConfirmPassword) {
+      setAuthError('New passwords do not match.');
+      return;
+    }
+    setIsSubmitting(true);
+    try {
+      const res = await apiRequest<{ message: string }>('/api/auth/reset-password', {
+        method: 'POST',
+        body: {
+          token: resetTokenInput.trim(),
+          newPassword: resetNewPassword
+        }
+      });
+      if (forgotIdentifier.trim()) setLoginIdentifier(forgotIdentifier.trim());
+      setLoginPassword('');
+      setResetTokenInput('');
+      setResetNewPassword('');
+      setResetConfirmPassword('');
+      setAuthNotice(res.message || 'Password updated. Please sign in with your new password.');
+      setGuestTab('signin');
+      addToast('Password Reset', 'Your password has been updated. You can now sign in.', 'success');
+    } catch (err: any) {
+      setAuthError(err?.message || 'Invalid or expired reset token.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-xs overflow-y-auto">
       <div className="relative w-full max-w-xl bg-white rounded-xl shadow-2xl border border-neutral-200 overflow-hidden my-6 max-h-[92vh] flex flex-col">
@@ -234,6 +305,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   ? 'Register Customer Account'
                   : guestTab === 'verify'
                   ? 'Verify Email Address'
+                  : guestTab === 'forgot'
+                  ? 'Reset Customer Password'
+                  : guestTab === 'reset'
+                  ? 'Set New Password'
                   : 'Sign In to TheSteps'}
               </h3>
               <p className="text-xs text-neutral-300">
@@ -309,6 +384,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 </div>
               )}
 
+              {authNotice && (
+                <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium">
+                  {authNotice}
+                </div>
+              )}
+
               {guestTab === 'signin' && mfaStep && (
                 <form onSubmit={handleMfaSubmit} className="space-y-4">
                   <div className="p-3.5 rounded-lg bg-blue-50 border border-blue-200 text-blue-900 flex items-center gap-2">
@@ -366,13 +447,18 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     <div>
                       <div className="flex items-center justify-between mb-1">
                         <label className="font-semibold text-[#292933]">Password *</label>
-                        <Link
-                          to="/forgot-password"
-                          onClick={onClose}
-                          className="text-[11px] font-semibold text-[#ff4300] hover:underline"
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAuthError('');
+                            setAuthNotice('');
+                            setForgotIdentifier(loginIdentifier);
+                            setGuestTab('forgot');
+                          }}
+                          className="text-[11px] font-semibold text-[#ff4300] hover:underline cursor-pointer"
                         >
-                          Forgot password?
-                        </Link>
+                          Forgot / Reset password?
+                        </button>
                       </div>
                       <div className="relative">
                         <input
@@ -602,6 +688,148 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   >
                     {isSubmitting ? 'Verifying...' : 'Verify Account'}
                   </button>
+                </form>
+              )}
+
+              {guestTab === 'forgot' && (
+                <form onSubmit={handleForgotPasswordSubmit} className="space-y-4">
+                  <div className="p-3.5 rounded-lg bg-neutral-50 border border-neutral-200 text-neutral-700">
+                    Enter your registered email address, username, or mobile number to receive a single-use password reset token.
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-[#292933] mb-1">Email, Username, or Mobile *</label>
+                    <input
+                      type="text"
+                      value={forgotIdentifier}
+                      onChange={(e) => setForgotIdentifier(e.target.value)}
+                      placeholder="you@example.com or 017XXXXXXXX"
+                      className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:border-[#ff4300]"
+                      required
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={isSubmitting}
+                    className="w-full py-2.5 bg-[#ff4300] hover:bg-[#d93800] disabled:opacity-60 text-white font-bold rounded-lg flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <KeyRound className="w-4 h-4" />
+                    <span>{isSubmitting ? 'Issuing Reset Token...' : 'Request Password Reset'}</span>
+                  </button>
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAuthError('');
+                        setGuestTab('reset');
+                      }}
+                      className="font-semibold text-[#008ED2] hover:underline cursor-pointer"
+                    >
+                      Already have a reset token?
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAuthError('');
+                        setAuthNotice('');
+                        setGuestTab('signin');
+                      }}
+                      className="font-semibold text-neutral-600 hover:underline cursor-pointer"
+                    >
+                      Back to Sign In
+                    </button>
+                  </div>
+                  <div className="text-center pt-1">
+                    <Link
+                      to="/forgot-password"
+                      onClick={onClose}
+                      className="text-[11px] text-neutral-500 hover:text-[#292933] hover:underline"
+                    >
+                      Open full recovery page instead
+                    </Link>
+                  </div>
+                </form>
+              )}
+
+              {guestTab === 'reset' && (
+                <form onSubmit={handleResetPasswordSubmit} className="space-y-3.5">
+                  <div>
+                    <label className="block font-semibold text-[#292933] mb-1">Reset Token *</label>
+                    <input
+                      type="text"
+                      value={resetTokenInput}
+                      onChange={(e) => setResetTokenInput(e.target.value)}
+                      placeholder="Paste single-use reset token"
+                      className="w-full px-3 py-2 border border-neutral-300 rounded-lg font-mono text-[11px] focus:outline-none focus:border-[#ff4300]"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-[#292933] mb-1">New Password *</label>
+                    <div className="relative">
+                      <input
+                        type={showResetPassword ? 'text' : 'password'}
+                        value={resetNewPassword}
+                        onChange={(e) => setResetNewPassword(e.target.value)}
+                        placeholder="Minimum 8 characters"
+                        minLength={8}
+                        className="w-full px-3 py-2 pr-9 border border-neutral-300 rounded-lg focus:outline-none focus:border-[#ff4300]"
+                        required
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowResetPassword(!showResetPassword)}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-[#292933] cursor-pointer"
+                      >
+                        {showResetPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                    <PasswordStrengthMeter
+                      password={resetNewPassword}
+                      minLength={8}
+                      personalTerms={[forgotIdentifier.split('@')[0]]}
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-[#292933] mb-1">Confirm New Password *</label>
+                    <input
+                      type={showResetPassword ? 'text' : 'password'}
+                      value={resetConfirmPassword}
+                      onChange={(e) => setResetConfirmPassword(e.target.value)}
+                      placeholder="Re-enter new password"
+                      minLength={8}
+                      className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:border-[#ff4300]"
+                      required
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={isSubmitting}
+                    className="w-full py-2.5 bg-[#ff4300] hover:bg-[#d93800] disabled:opacity-60 text-white font-bold rounded-lg cursor-pointer"
+                  >
+                    {isSubmitting ? 'Updating Password...' : 'Save New Password'}
+                  </button>
+                  <div className="flex items-center justify-between text-[11px] pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAuthError('');
+                        setGuestTab('forgot');
+                      }}
+                      className="font-semibold text-[#008ED2] hover:underline cursor-pointer"
+                    >
+                      Request a new token
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAuthError('');
+                        setGuestTab('signin');
+                      }}
+                      className="font-semibold text-neutral-600 hover:underline cursor-pointer"
+                    >
+                      Back to Sign In
+                    </button>
+                  </div>
                 </form>
               )}
             </>

@@ -60,7 +60,17 @@ const commerceSectionSchema = z.object({
   products: z.array(z.record(z.string(), z.any())).optional(),
   coupons: z.array(z.record(z.string(), z.any())).optional(),
   orders: z.array(z.record(z.string(), z.any())).optional(),
-  paymentSessions: z.array(z.record(z.string(), z.any())).optional()
+  paymentSessions: z.array(z.record(z.string(), z.any())).optional(),
+  heroBanners: z.array(z.record(z.string(), z.any())).optional(),
+  categories: z.array(z.record(z.string(), z.any())).optional(),
+  websiteSettings: z.record(z.string(), z.any()).optional(),
+  supportMessages: z.array(z.record(z.string(), z.any())).optional(),
+  returnRequests: z.array(z.record(z.string(), z.any())).optional(),
+  expenses: z.array(z.record(z.string(), z.any())).optional(),
+  shipments: z.array(z.record(z.string(), z.any())).optional(),
+  couriers: z.array(z.record(z.string(), z.any())).optional(),
+  productReviews: z.array(z.record(z.string(), z.any())).optional(),
+  seoSettings: z.record(z.string(), z.any()).optional()
 });
 
 const securitySectionSchema = z

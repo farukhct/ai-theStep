@@ -98,7 +98,6 @@
 
 /* Print styles for invoices and reports */
 @page {
-  size: A4 portrait;
   margin: 12mm;
 }
 
@@ -109,6 +108,7 @@
     color: #000000 !important;
     margin: 0 !important;
     padding: 0 !important;
+    width: auto !important;
     height: auto !important;
     overflow: visible !important;
     -webkit-print-color-adjust: exact !important;
@@ -146,10 +146,18 @@
     transition: none !important;
   }
 
-  #printable-invoice {
+  #invoice-print-portal #printable-invoice {
+    display: block !important;
+    visibility: visible !important;
     padding: 0 !important;
+    margin: 0 auto !important;
     background: #ffffff !important;
     color: #171717 !important;
+  }
+
+  #invoice-print-portal #printable-invoice[data-print-format="thermal"] {
+    width: 72mm !important;
+    max-width: 72mm !important;
   }
 
   #printable-invoice thead {

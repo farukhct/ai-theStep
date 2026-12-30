@@ -662,6 +662,111 @@ export class SecurityStore {
     return created;
   }
 
+  /**
+   * Safely records storefront customer information in the User Management store.
+   * Strictly assigns only the 'customer' role for new records with passwordHash: null,
+   * and never modifies roles, passwords, status, or verification flags on existing users.
+   */
+  public upsertCustomerFromOrder(payload: {
+    email?: string;
+    fullName: string;
+    phoneNumber?: string;
+    shippingAddress?: Record<string, unknown>;
+  }): UserEntity | null {
+    const cleanEmail = String(payload.email || '').trim().toLowerCase();
+    const cleanPhone = String(payload.phoneNumber || '').trim();
+    const compactPhone = cleanPhone.replace(/[\s()-]/g, '');
+    const cleanName = String(payload.fullName || '').trim().slice(0, 120);
+
+    if (!cleanName || (!cleanEmail && !compactPhone)) return null;
+
+    const isPlaceholderEmail = !cleanEmail || cleanEmail === 'customer@thesteps.com.bd';
+    const existing = this.data.users.find(
+      (u) =>
+        (!isPlaceholderEmail && u.email.toLowerCase() === cleanEmail) ||
+        (compactPhone && (u.phoneNumber || '').replace(/[\s()-]/g, '') === compactPhone)
+    );
+
+    const addr = payload.shippingAddress;
+    const hasValidAddr =
+      addr && typeof addr === 'object' && (Boolean(addr.detailedAddress) || Boolean(addr.district));
+
+    const appendAddressIfNew = (user: UserEntity): boolean => {
+      if (!hasValidAddr) return false;
+      const addrDetail = String(addr.detailedAddress || '').trim().toLowerCase();
+      const addrDist = String(addr.district || '').trim().toLowerCase();
+      const alreadySaved = (user.addresses || []).some(
+        (a) =>
+          String(a.detailedAddress || '').trim().toLowerCase() === addrDetail &&
+          String(a.district || '').trim().toLowerCase() === addrDist
+      );
+      if (alreadySaved) return false;
+      user.addresses = [...(user.addresses || []).slice(0, 9), structuredClone(addr)];
+      return true;
+    };
+
+    if (existing) {
+      let changed = false;
+      // Only enrich missing contact/address fields; never touch role, password, status, or verification
+      if (!existing.phoneNumber && cleanPhone) {
+        existing.phoneNumber = cleanPhone.slice(0, 24);
+        changed = true;
+      }
+      if (appendAddressIfNew(existing)) {
+        changed = true;
+      }
+      if (changed) {
+        existing.updatedAt = new Date().toISOString();
+        this.save();
+      }
+      return existing;
+    }
+
+    const customerRole = this.findRoleBySlug('customer');
+    if (!customerRole) return null;
+
+    const safeEmail = isPlaceholderEmail
+      ? `customer-${compactPhone || crypto.randomUUID().slice(0, 8)}@guest.thesteps.local`
+      : cleanEmail;
+
+    let baseUsername = (
+      safeEmail.split('@')[0].replace(/[^a-zA-Z0-9_.-]/g, '') || 'customer'
+    ).toLowerCase();
+    if (baseUsername.length < 3) baseUsername = `cust_${baseUsername}`.slice(0, 20);
+    let username = baseUsername.slice(0, 32);
+    let suffix = 1;
+    while (this.data.users.some((u) => u.username.toLowerCase() === username)) {
+      username = `${baseUsername.slice(0, 26)}_${suffix++}`;
+    }
+
+    const created = this.createUser(
+      {
+        username,
+        email: safeEmail,
+        fullName: cleanName,
+        phoneNumber: cleanPhone.slice(0, 24),
+        designation: 'Customer',
+        photoURL: '',
+        status: 'active',
+        emailVerified: false,
+        phoneVerified: false,
+        passwordHash: null,
+        failedLoginAttempts: 0,
+        lockedUntil: null,
+        lastLoginAt: null,
+        lastLoginIp: null,
+        lastLoginDevice: null,
+        addresses: hasValidAddr ? [structuredClone(addr)] : [],
+        savedWishlist: [],
+        collectedVouchers: [],
+        createdBy: 'storefront-checkout',
+        deactivatedAt: null
+      },
+      [customerRole.id]
+    );
+    return created;
+  }
+
   public updateUser(id: string, updates: Partial<UserEntity>): UserEntity | null {
     const user = this.findUserById(id);
     if (!user) return null;

@@ -98,6 +98,10 @@ export function createApp(options: CreateAppOptions = {}): { app: Express; store
         '/api/admin/database/backups/:id/restore': { post: { summary: 'Restore database from server snapshot with pre-restore backup' } },
         '/api/admin/database/restore-upload': { post: { summary: 'Validate & restore database from uploaded JSON backup file' } },
         '/api/admin/database/backups/:id': { delete: { summary: 'Delete a server backup snapshot' } },
+        '/api/commerce/hero-banners': {
+          get: { summary: 'Fetch active storefront hero banner slides' },
+          put: { summary: 'Update storefront hero banner slides (Admin)' }
+        },
         '/api/commerce/coupons/validate': { post: { summary: 'Validate voucher code against cart subtotal' } },
         '/api/commerce/payments/initiate': { post: { summary: 'Initiate EPS payment session' } },
         '/api/commerce/payments/authorize': { post: { summary: 'Authorize EPS online payment channel' } },
@@ -111,6 +115,16 @@ export function createApp(options: CreateAppOptions = {}): { app: Express; store
 
   const isDevExpose = options.exposeDebugTokens ?? process.env.NODE_ENV !== 'production';
 
+  // Ensure existing storefront order customers appear inside the User Management tab
+  for (const ord of commerceStore.listAllOrders()) {
+    store.upsertCustomerFromOrder({
+      email: ord.email,
+      fullName: ord.customerName,
+      phoneNumber: ord.contactNumber,
+      shippingAddress: ord.shippingAddress as unknown as Record<string, unknown>
+    });
+  }
+
   app.use(
     '/api/auth',
     createAuthRoutes(store, {
@@ -119,7 +133,7 @@ export function createApp(options: CreateAppOptions = {}): { app: Express; store
     })
   );
   app.use('/api/admin/auth', createAdminAuthRoutes(store, { exposeDebugTokens: isDevExpose }));
-  app.use('/api/admin/users', createAdminUsersRoutes(store, { exposeDebugTokens: isDevExpose }));
+  app.use('/api/admin/users', createAdminUsersRoutes(store, { exposeDebugTokens: isDevExpose, commerceStore }));
   app.use('/api/admin', createAdminRolesRoutes(store));
   app.use('/api/admin', createAdminSecurityRoutes(store));
   app.use('/api/admin/database', createAdminBackupRoutes(store, commerceStore, { backupDir: options.backupDir }));

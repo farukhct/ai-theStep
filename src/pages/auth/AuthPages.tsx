@@ -195,9 +195,15 @@ export const CustomerLoginPage: React.FC = () => {
             <div>
               <div className="flex items-center justify-between mb-1">
                 <label className="font-semibold text-gray-800">Password</label>
-                <Link to="/forgot-password" className="text-[#ff4300] hover:underline font-semibold">
-                  Forgot password?
-                </Link>
+                <div className="flex items-center gap-2.5 text-[11px]">
+                  <Link to="/forgot-password" className="text-[#ff4300] hover:underline font-semibold">
+                    Forgot password?
+                  </Link>
+                  <span className="text-gray-300">|</span>
+                  <Link to="/reset-password" className="text-[#008ED2] hover:underline font-semibold">
+                    Reset password
+                  </Link>
+                </div>
               </div>
               <div className="relative">
                 <input

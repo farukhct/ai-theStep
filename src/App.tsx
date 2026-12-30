@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { Routes, Route, Navigate, useNavigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useNavigate, Link } from 'react-router-dom';
 import { LanguageProvider, useLanguage } from './context/LanguageContext';
 import { NotificationProvider } from './context/NotificationContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -25,6 +25,27 @@ import { GdprModal } from './components/common/GdprModal';
 import { AuthModal } from './components/auth/AuthModal';
 import { CustomerPortalModal } from './components/auth/CustomerPortalModal';
 import { AdminDashboard, AdminTab } from './components/dashboard/AdminDashboard';
+import { ProductListingPage } from './pages/storefront/ProductListingPage';
+import { ProductDetailsPage } from './pages/storefront/ProductDetailsPage';
+import { CartPage } from './pages/storefront/CartPage';
+import { WishlistPage } from './pages/storefront/WishlistPage';
+import { OrderTrackingPage } from './pages/storefront/OrderTrackingPage';
+import { ContactSupportPage } from './pages/storefront/ContactSupportPage';
+import { MyOrdersPage } from './pages/storefront/MyOrdersPage';
+import { CheckoutPage } from './pages/storefront/CheckoutPage';
+import { OrderConfirmationPage } from './pages/storefront/OrderConfirmationPage';
+import { ReturnsRefundsPage } from './pages/storefront/ReturnsRefundsPage';
+import { CampaignLandingPage } from './pages/storefront/CampaignLandingPage';
+import { AboutUsPage } from './pages/storefront/AboutUsPage';
+import { FaqPage } from './pages/storefront/FaqPage';
+import { PolicyPage } from './pages/storefront/PolicyPage';
+import { NotFoundPage } from './pages/storefront/NotFoundPage';
+import { SitemapPage } from './pages/storefront/SitemapPage';
+import { ProductComparePage } from './pages/storefront/ProductComparePage';
+import { BrandsPage } from './pages/storefront/BrandsPage';
+import { BlogPage } from './pages/storefront/BlogPage';
+import { StoreLocatorPage } from './pages/storefront/StoreLocatorPage';
+import { BRANDS_SEED, CAMPAIGNS_SEED } from './config/marketplaceData';
 import {
   RequireAuth,
   RequireAdmin,
@@ -43,7 +64,6 @@ import {
   CustomerAccountPage
 } from './pages/auth/AuthPages';
 import { Product, ProductVariant, Order } from './types';
-import { GARMENT_CATEGORIES } from './config/constants';
 import {
   Filter,
   ArrowUpDown,
@@ -55,11 +75,47 @@ import {
   Zap
 } from 'lucide-react';
 
-function StorefrontApp() {
-  const { products } = useStore();
+type StorefrontPage =
+  | 'home'
+  | 'products'
+  | 'search'
+  | 'product-detail'
+  | 'cart'
+  | 'checkout'
+  | 'order-confirmation'
+  | 'wishlist'
+  | 'track-order'
+  | 'returns'
+  | 'contact'
+  | 'my-orders'
+  | 'campaigns'
+  | 'about'
+  | 'faq'
+  | 'terms'
+  | 'privacy'
+  | 'shipping-policy'
+  | 'refund-policy'
+  | 'sitemap'
+  | 'compare'
+  | 'brands'
+  | 'blog'
+  | 'stores'
+  | 'not-found';
+
+function StorefrontApp({ page = 'home' }: { page?: StorefrontPage }) {
+  const navigate = useNavigate();
+  const { products, categories } = useStore();
   const { language } = useLanguage();
   const { isCartOpen, setIsCartOpen, addToCart } = useCart();
   const { isManager } = useAuth();
+
+  const liveCategories = useMemo(
+    () => [
+      { id: 'all', name: 'All Products', nameBn: 'সকল পণ্য' },
+      ...categories.filter((c) => c.isActive).sort((a, b) => a.sortOrder - b.sortOrder)
+    ],
+    [categories]
+  );
 
   // Navigation and Filter states
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
@@ -103,15 +159,21 @@ function StorefrontApp() {
   const [orderForInvoice, setOrderForInvoice] = useState<Order | null>(null);
   const [isEpsOptionsOpen, setIsEpsOptionsOpen] = useState(false);
 
+  // Dedicated /checkout page handles checkout directly (CheckoutModal remains for drawer quick-checkout)
+
   const flashDeals = useMemo(() => {
     return products.filter((p) => p.status === 'active' && p.isFlashDeal);
   }, [products]);
 
-  // Filtered and sorted products
+  // Filtered and sorted products (on the default home page, exclude Flash Sale items so every card is unique)
   const displayProducts = useMemo(() => {
+    const isUnfilteredHome = page === 'home' && selectedCategory === 'all' && !searchQuery.trim();
+    const flashDealIds = isUnfilteredHome ? new Set(flashDeals.map((d) => d.id)) : null;
+
     return products
       .filter((prod) => {
         if (prod.status !== 'active') return false;
+        if (flashDealIds && flashDealIds.has(prod.id)) return false;
         const matchesCategory = selectedCategory === 'all' || prod.category === selectedCategory;
 
         const q = searchQuery.toLowerCase().trim();
@@ -137,7 +199,7 @@ function StorefrontApp() {
         if (sortBy === 'rating') return b.rating - a.rating;
         return (b.isFeatured ? 1 : 0) - (a.isFeatured ? 1 : 0);
       });
-  }, [products, selectedCategory, searchQuery, filterInStockOnly, sortBy]);
+  }, [products, flashDeals, page, selectedCategory, searchQuery, filterInStockOnly, sortBy]);
 
   useEffect(() => {
     if (!isManager && isDashboardOpen) {
@@ -179,7 +241,7 @@ function StorefrontApp() {
     setIsDashboardOpen(true);
   };
 
-  const currentCategoryObj = GARMENT_CATEGORIES.find((c) => c.id === selectedCategory);
+  const currentCategoryObj = liveCategories.find((c) => c.id === selectedCategory);
 
   return (
     <div className="min-h-screen bg-[#ebedf0] flex flex-col text-[#292933]">
@@ -202,7 +264,56 @@ function StorefrontApp() {
 
       {/* Main Storefront Body */}
       <main className="flex-1 space-y-6 pb-8">
-        {selectedCategory === 'all' && !searchQuery && (
+        {page === 'products' && (
+          <ProductListingPage onOpenBid={(p) => setBidProduct(p)} />
+        )}
+        {page === 'search' && (
+          <ProductListingPage onOpenBid={(p) => setBidProduct(p)} searchMode={true} />
+        )}
+        {page === 'product-detail' && (
+          <ProductDetailsPage
+            onOpenBid={(p) => setBidProduct(p)}
+            onOpenCheckout={() => navigate('/checkout')}
+            onOpenSizeGuide={() => setIsSizeGuideOpen(true)}
+          />
+        )}
+        {page === 'cart' && (
+          <CartPage onOpenCheckout={() => navigate('/checkout')} />
+        )}
+        {page === 'checkout' && (
+          <CheckoutPage onOrderConfirmed={(ord) => setConfirmedOrder(ord)} />
+        )}
+        {page === 'order-confirmation' && (
+          <OrderConfirmationPage onPreviewInvoice={(ord) => setOrderForInvoice(ord)} />
+        )}
+        {page === 'wishlist' && <WishlistPage />}
+        {page === 'track-order' && (
+          <OrderTrackingPage onPreviewInvoice={(ord) => setOrderForInvoice(ord)} />
+        )}
+        {page === 'returns' && <ReturnsRefundsPage />}
+        {page === 'contact' && <ContactSupportPage />}
+        {page === 'my-orders' && (
+          <MyOrdersPage
+            onPreviewInvoice={(ord) => setOrderForInvoice(ord)}
+            onOpenAuth={() => handleOpenAuth('signin')}
+          />
+        )}
+        {page === 'campaigns' && (
+          <CampaignLandingPage onOpenBid={(p) => setBidProduct(p)} />
+        )}
+        {page === 'about' && <AboutUsPage />}
+        {page === 'faq' && <FaqPage />}
+        {page === 'terms' && <PolicyPage slug="terms" />}
+        {page === 'privacy' && <PolicyPage slug="privacy" />}
+        {page === 'shipping-policy' && <PolicyPage slug="shipping-policy" />}
+        {page === 'refund-policy' && <PolicyPage slug="refund-policy" />}
+        {page === 'sitemap' && <SitemapPage />}
+        {page === 'compare' && <ProductComparePage />}
+        {page === 'brands' && <BrandsPage onOpenBid={(p) => setBidProduct(p)} />}
+        {page === 'blog' && <BlogPage />}
+        {page === 'stores' && <StoreLocatorPage />}
+        {page === 'not-found' && <NotFoundPage />}
+        {page === 'home' && selectedCategory === 'all' && !searchQuery && (
           <>
             {/* Hero Department Split + 4-Pillar Strip */}
             <HeroBanner
@@ -303,7 +414,7 @@ function StorefrontApp() {
             {/* Quick Category Strip */}
             <section className="max-w-7xl mx-auto px-3 sm:px-6">
               <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
-                {GARMENT_CATEGORIES.map((cat) => (
+                {liveCategories.map((cat) => (
                   <button
                     key={cat.id}
                     type="button"
@@ -323,6 +434,7 @@ function StorefrontApp() {
         )}
 
         {/* Main TheSteps Catalog Section ("Deals You Can't Miss") */}
+        {page === 'home' && (
         <section className="max-w-7xl mx-auto px-3 sm:px-6">
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pb-4 border-b border-neutral-300/70">
             <div>
@@ -440,14 +552,68 @@ function StorefrontApp() {
                   <ProductCard
                     key={product.id}
                     product={product}
-                    onSelect={handleSelectProduct}
+                    onSelect={(p) => navigate(`/products/${p.id}`)}
                     onOpenBid={(p) => setBidProduct(p)}
                   />
                 ))}
               </div>
             )}
+            <div className="mt-6 text-center">
+              <Link
+                to="/products"
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-white hover:bg-[#ff4300] text-[#292933] hover:text-white border border-neutral-300 hover:border-[#ff4300] rounded text-sm font-semibold transition-colors"
+              >
+                <span>View All Products</span>
+                <ChevronRight className="w-4 h-4" />
+              </Link>
+            </div>
           </div>
         </section>
+        )}
+
+        {/* AliExpress-Inspired Campaigns, Brands & Trust Discovery Band on Homepage */}
+        {page === 'home' && selectedCategory === 'all' && !searchQuery && (
+          <section className="max-w-7xl mx-auto px-3 sm:px-6 space-y-5">
+            <div className="bg-white rounded-[6px] border border-neutral-200/80 p-4 sm:p-5 space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-base sm:text-lg font-bold text-[#292933]">Curated Campaigns</h2>
+                <Link to="/campaigns/super-deals" className="text-xs font-semibold text-[#ff4300] hover:underline">
+                  View all campaigns
+                </Link>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                {CAMPAIGNS_SEED.map((c) => (
+                  <Link
+                    key={c.slug}
+                    to={`/campaigns/${c.slug}`}
+                    className="p-4 rounded border border-neutral-200 hover:border-[#ff4300] bg-neutral-50/60 hover:bg-white transition-colors space-y-1.5"
+                  >
+                    <p className="text-[11px] font-medium text-[#ff4300]">{c.kicker} · {c.discountHeadline}</p>
+                    <p className="text-sm font-bold text-[#292933]">{c.title}</p>
+                    <p className="text-xs text-neutral-500 line-clamp-2">{c.subtitle}</p>
+                  </Link>
+                ))}
+              </div>
+            </div>
+
+            <div className="bg-white rounded-[6px] border border-neutral-200/80 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
+                <span className="font-bold text-[#292933]">Official Brands:</span>
+                {BRANDS_SEED.slice(0, 6).map((b) => (
+                  <Link key={b.slug} to={`/brands/${b.slug}`} className="text-neutral-600 hover:text-[#ff4300] font-medium">
+                    {b.name}
+                  </Link>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center gap-4 text-xs shrink-0">
+                <Link to="/about" className="text-[#008ED2] hover:underline font-medium">About Us</Link>
+                <Link to="/faq" className="text-[#008ED2] hover:underline font-medium">FAQ</Link>
+                <Link to="/returns" className="text-[#008ED2] hover:underline font-medium">Returns</Link>
+                <Link to="/stores" className="text-[#008ED2] hover:underline font-medium">Hubs</Link>
+              </div>
+            </div>
+          </section>
+        )}
       </main>
 
       {/* Footer & Mobile Nav */}
@@ -587,6 +753,16 @@ const TAB_TO_ROUTE: Partial<Record<AdminTab, string>> = {
   audit: '/admin/audit-logs',
   'admin-password': '/admin/password',
   'database-backup': '/admin/backup',
+  'hero-banners': '/admin/hero-banners',
+  categories: '/admin/categories',
+  coupons: '/admin/coupons',
+  reports: '/admin/reports',
+  expenses: '/admin/expenses',
+  shipping: '/admin/shipping',
+  reviews: '/admin/reviews',
+  seo: '/admin/seo',
+  'page-settings': '/admin/settings',
+  'page-print-setup': '/admin/print-setup',
   profile: '/admin/profile'
 };
 
@@ -626,7 +802,37 @@ export default function App() {
             <StoreProvider>
               <Routes>
                 {/* Public Storefront */}
-                <Route path="/" element={<StorefrontApp />} />
+                <Route path="/" element={<StorefrontApp page="home" />} />
+                <Route path="/products" element={<StorefrontApp page="products" />} />
+                <Route path="/categories/:slug" element={<StorefrontApp page="products" />} />
+                <Route path="/collections/:slug" element={<StorefrontApp page="products" />} />
+                <Route path="/search" element={<StorefrontApp page="search" />} />
+                <Route path="/products/:id" element={<StorefrontApp page="product-detail" />} />
+                <Route path="/campaigns" element={<StorefrontApp page="campaigns" />} />
+                <Route path="/campaigns/:slug" element={<StorefrontApp page="campaigns" />} />
+                <Route path="/cart" element={<StorefrontApp page="cart" />} />
+                <Route path="/checkout" element={<StorefrontApp page="checkout" />} />
+                <Route path="/order-confirmation" element={<StorefrontApp page="order-confirmation" />} />
+                <Route path="/order-confirmation/:orderNumber" element={<StorefrontApp page="order-confirmation" />} />
+                <Route path="/wishlist" element={<StorefrontApp page="wishlist" />} />
+                <Route path="/compare" element={<StorefrontApp page="compare" />} />
+                <Route path="/brands" element={<StorefrontApp page="brands" />} />
+                <Route path="/brands/:slug" element={<StorefrontApp page="brands" />} />
+                <Route path="/blog" element={<StorefrontApp page="blog" />} />
+                <Route path="/blog/:slug" element={<StorefrontApp page="blog" />} />
+                <Route path="/stores" element={<StorefrontApp page="stores" />} />
+                <Route path="/track-order" element={<StorefrontApp page="track-order" />} />
+                <Route path="/orders/:orderNumber" element={<StorefrontApp page="track-order" />} />
+                <Route path="/returns" element={<StorefrontApp page="returns" />} />
+                <Route path="/contact" element={<StorefrontApp page="contact" />} />
+                <Route path="/about" element={<StorefrontApp page="about" />} />
+                <Route path="/faq" element={<StorefrontApp page="faq" />} />
+                <Route path="/terms" element={<StorefrontApp page="terms" />} />
+                <Route path="/privacy" element={<StorefrontApp page="privacy" />} />
+                <Route path="/shipping-policy" element={<StorefrontApp page="shipping-policy" />} />
+                <Route path="/refund-policy" element={<StorefrontApp page="refund-policy" />} />
+                <Route path="/sitemap" element={<StorefrontApp page="sitemap" />} />
+                <Route path="/my-orders" element={<StorefrontApp page="my-orders" />} />
 
                 {/* Public Customer & Shared Authentication Routes */}
                 <Route path="/login" element={<CustomerLoginPage />} />
@@ -725,6 +931,86 @@ export default function App() {
                   }
                 />
                 <Route
+                  path="/admin/hero-banners"
+                  element={
+                    <RequireAdmin requiredPermission="products.manage">
+                      <AdminDashboardRoute initialTab="hero-banners" />
+                    </RequireAdmin>
+                  }
+                />
+                <Route
+                  path="/admin/categories"
+                  element={
+                    <RequireAdmin requiredPermission="products.manage">
+                      <AdminDashboardRoute initialTab="categories" />
+                    </RequireAdmin>
+                  }
+                />
+                <Route
+                  path="/admin/coupons"
+                  element={
+                    <RequireAdmin requiredPermission="products.manage">
+                      <AdminDashboardRoute initialTab="coupons" />
+                    </RequireAdmin>
+                  }
+                />
+                <Route
+                  path="/admin/reports"
+                  element={
+                    <RequireAdmin>
+                      <AdminDashboardRoute initialTab="reports" />
+                    </RequireAdmin>
+                  }
+                />
+                <Route
+                  path="/admin/settings"
+                  element={
+                    <RequireAdmin requiredPermission="products.manage">
+                      <AdminDashboardRoute initialTab="page-settings" />
+                    </RequireAdmin>
+                  }
+                />
+                <Route
+                  path="/admin/print-setup"
+                  element={
+                    <RequireAdmin requiredPermission="products.manage">
+                      <AdminDashboardRoute initialTab="page-print-setup" />
+                    </RequireAdmin>
+                  }
+                />
+                <Route
+                  path="/admin/expenses"
+                  element={
+                    <RequireAdmin requiredPermission="orders.manage">
+                      <AdminDashboardRoute initialTab="expenses" />
+                    </RequireAdmin>
+                  }
+                />
+                <Route
+                  path="/admin/shipping"
+                  element={
+                    <RequireAdmin requiredPermission="orders.manage">
+                      <AdminDashboardRoute initialTab="shipping" />
+                    </RequireAdmin>
+                  }
+                />
+                <Route
+                  path="/admin/reviews"
+                  element={
+                    <RequireAdmin requiredPermission="products.manage">
+                      <AdminDashboardRoute initialTab="reviews" />
+                    </RequireAdmin>
+                  }
+                />
+                <Route
+                  path="/admin/seo"
+                  element={
+                    <RequireAdmin requiredPermission="products.manage">
+                      <AdminDashboardRoute initialTab="seo" />
+                    </RequireAdmin>
+                  }
+                />
+                <Route
                   path="/admin/profile"
                   element={
                     <RequireAdmin>
@@ -742,6 +1028,7 @@ export default function App() {
                 />
 
                 {/* Protected Customer Account Routes */}
+                <Route path="/account" element={<Navigate to="/account/profile" replace />} />
                 <Route
                   path="/account/profile"
                   element={
@@ -767,8 +1054,8 @@ export default function App() {
                   }
                 />
 
-                {/* Fallback */}
-                <Route path="*" element={<Navigate to="/" replace />} />
+                {/* Friendly 404 Page */}
+                <Route path="*" element={<StorefrontApp page="not-found" />} />
               </Routes>
             </StoreProvider>
           </CartProvider>

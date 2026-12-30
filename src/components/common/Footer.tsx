@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   PhoneCall,
   Mail,
@@ -12,7 +13,7 @@ import {
   User,
   MessageCircle
 } from 'lucide-react';
-import { THESTEPS_CONTACT } from '../../config/constants';
+import { useStore } from '../../context/StoreContext';
 import { useNotification } from '../../context/NotificationContext';
 import { useCart } from '../../context/CartContext';
 
@@ -31,12 +32,12 @@ export const Footer: React.FC<FooterProps> = ({
   onOpenDevDocs,
   onOpenGdpr,
   onOpenEpsOptions,
-  onOpenTrackOrder,
   onOpenVoucherCenter,
   onOpenCart,
   onOpenPortal,
   onScrollTop
 }) => {
+  const { websiteSettings } = useStore();
   const { addToast } = useNotification();
   const { itemCount } = useCart();
   const [email, setEmail] = useState('');
@@ -47,7 +48,7 @@ export const Footer: React.FC<FooterProps> = ({
       addToast('Invalid Email', 'Please enter a valid email address.', 'warning');
       return;
     }
-    addToast('Subscribed!', 'You will receive TheSteps Flash Sale alerts and weekly vouchers.', 'success');
+    addToast('Subscribed!', 'You will receive Flash Sale alerts and weekly vouchers.', 'success');
     setEmail('');
   };
 
@@ -56,55 +57,50 @@ export const Footer: React.FC<FooterProps> = ({
       <footer className="bg-[#292933] text-neutral-300 pt-12 pb-20 sm:pb-10 mt-10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-8 pb-10 border-b border-white/10 text-xs">
-            {/* Brand & Rajshahi / Dhaka Address */}
+            {/* Brand & Address */}
             <div className="space-y-3">
               <div className="flex items-center gap-2">
                 <span className="text-2xl font-extrabold text-white tracking-tight">
-                  The<span className="text-[#ff4300]">Steps</span>
+                  {websiteSettings.siteName === 'TheSteps' ? (
+                    <>The<span className="text-[#ff4300]">Steps</span></>
+                  ) : (
+                    websiteSettings.siteName
+                  )}
                 </span>
               </div>
               <p className="text-neutral-400 leading-relaxed">
-                {THESTEPS_CONTACT.tagline}. Trusted marketplace across all 64 districts of Bangladesh.
+                {websiteSettings.tagline}. Trusted marketplace across all 64 districts of Bangladesh.
               </p>
               <div className="space-y-1.5 text-neutral-300 pt-1">
                 <p className="flex items-start gap-2">
                   <MapPin className="w-4 h-4 text-[#ff4300] shrink-0 mt-0.5" />
-                  <span>{THESTEPS_CONTACT.address}</span>
+                  <span>{websiteSettings.address}</span>
                 </p>
                 <p className="flex items-center gap-2">
                   <PhoneCall className="w-4 h-4 text-[#ff4300] shrink-0" />
-                  <span className="font-mono-num">{THESTEPS_CONTACT.phoneHours}</span>
+                  <span className="font-mono-num">{websiteSettings.supportPhoneHours}</span>
                 </p>
                 <p className="flex items-center gap-2">
                   <Mail className="w-4 h-4 text-[#ff4300] shrink-0" />
-                  <span>{THESTEPS_CONTACT.email}</span>
+                  <span>{websiteSettings.supportEmail}</span>
                 </p>
               </div>
             </div>
 
-            {/* TheSteps Links */}
+            {/* Storefront Links */}
             <div className="space-y-3">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-white">TheSteps</h4>
+              <h4 className="text-xs font-bold uppercase tracking-wider text-white">Marketplace</h4>
               <ul className="space-y-2 text-neutral-400">
+                <li><Link to="/products" className="hover:text-[#ff4300]">All Products</Link></li>
+                <li><Link to="/campaigns/super-deals" className="hover:text-[#ff4300]">SuperDeals &amp; Campaigns</Link></li>
+                <li><Link to="/brands" className="hover:text-[#ff4300]">Brands &amp; Manufacturers</Link></li>
+                <li><Link to="/compare" className="hover:text-[#ff4300]">Compare Products</Link></li>
+                <li><Link to="/wishlist" className="hover:text-[#ff4300]">Wishlist</Link></li>
+                <li><Link to="/blog" className="hover:text-[#ff4300]">Buying Guides &amp; Blog</Link></li>
+                <li><Link to="/stores" className="hover:text-[#ff4300]">Store &amp; Hub Locator</Link></li>
                 <li>
                   <button type="button" onClick={onOpenVoucherCenter} className="hover:text-[#ff4300] cursor-pointer">
-                    Voucher Center &amp; Discounts
-                  </button>
-                </li>
-                <li>
-                  <button type="button" onClick={onOpenTrackOrder} className="hover:text-[#ff4300] cursor-pointer">
-                    Track Your Order
-                  </button>
-                </li>
-                <li>
-                  <button type="button" onClick={onOpenPortal} className="hover:text-[#ff4300] cursor-pointer">
-                    Customer Account &amp; Bids
-                  </button>
-                </li>
-                <li>
-                  <button type="button" onClick={onOpenDevDocs} className="hover:text-[#ff4300] inline-flex items-center gap-1 cursor-pointer">
-                    <FileText className="w-3.5 h-3.5" />
-                    <span>API &amp; Architecture Docs</span>
+                    Voucher Center
                   </button>
                 </li>
               </ul>
@@ -112,26 +108,23 @@ export const Footer: React.FC<FooterProps> = ({
 
             {/* Customer Care & Compliance */}
             <div className="space-y-3">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-white">Customer Care</h4>
+              <h4 className="text-xs font-bold uppercase tracking-wider text-white">Support &amp; Policies</h4>
               <ul className="space-y-2 text-neutral-400">
-                <li>
-                  <button type="button" onClick={onOpenGdpr} className="hover:text-[#ff4300] inline-flex items-center gap-1 cursor-pointer">
-                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>GDPR &amp; SOC2 Privacy Center</span>
-                  </button>
-                </li>
-                <li>
-                  <button type="button" onClick={onOpenEpsOptions} className="hover:text-[#ff4300] inline-flex items-center gap-1 cursor-pointer">
-                    <ExternalLink className="w-3.5 h-3.5 text-[#008ED2]" />
-                    <span>EPS Payment Gateway Options</span>
-                  </button>
-                </li>
-                <li className="text-neutral-500">7-Day Easy Return &amp; Exchange</li>
-                <li className="text-neutral-500">100% Authentic Product Guarantee</li>
+                <li><Link to="/about" className="hover:text-[#ff4300]">About Us</Link></li>
+                <li><Link to="/contact" className="hover:text-[#ff4300]">Contact Us</Link></li>
+                <li><Link to="/faq" className="hover:text-[#ff4300]">FAQ</Link></li>
+                <li><Link to="/my-orders" className="hover:text-[#ff4300]">Order History</Link></li>
+                <li><Link to="/track-order" className="hover:text-[#ff4300]">Track Your Order</Link></li>
+                <li><Link to="/returns" className="hover:text-[#ff4300]">Returns &amp; Refunds</Link></li>
+                <li><Link to="/terms" className="hover:text-[#ff4300]">Terms &amp; Conditions</Link></li>
+                <li><Link to="/privacy" className="hover:text-[#ff4300]">Privacy Policy</Link></li>
+                <li><Link to="/shipping-policy" className="hover:text-[#ff4300]">Shipping Policy</Link></li>
+                <li><Link to="/refund-policy" className="hover:text-[#ff4300]">Return &amp; Refund Policy</Link></li>
+                <li><Link to="/sitemap" className="hover:text-[#ff4300]">Sitemap</Link></li>
               </ul>
             </div>
 
-            {/* Newsletter */}
+            {/* Newsletter & Quick Tools */}
             <div className="space-y-3">
               <h4 className="text-xs font-bold uppercase tracking-wider text-white">Get Flash Deal Alerts</h4>
               <p className="text-neutral-400">Subscribe for exclusive voucher drops and flash sale alerts.</p>
@@ -150,28 +143,42 @@ export const Footer: React.FC<FooterProps> = ({
                   Join
                 </button>
               </form>
+              <div className="pt-2 space-y-1.5 text-[11px]">
+                <button type="button" onClick={onOpenGdpr} className="hover:text-[#ff4300] inline-flex items-center gap-1 cursor-pointer block">
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>GDPR &amp; Privacy Center</span>
+                </button>
+                <button type="button" onClick={onOpenEpsOptions} className="hover:text-[#ff4300] inline-flex items-center gap-1 cursor-pointer block">
+                  <ExternalLink className="w-3.5 h-3.5 text-[#008ED2]" />
+                  <span>EPS Payment Gateway Options</span>
+                </button>
+                <button type="button" onClick={onOpenDevDocs} className="hover:text-[#ff4300] inline-flex items-center gap-1 cursor-pointer block">
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>API &amp; Architecture Docs</span>
+                </button>
+              </div>
             </div>
           </div>
 
           {/* Payment Strip & Copyright */}
           <div className="pt-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-[11px] text-neutral-400">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-semibold text-white">Payment Methods (EPS):</span>
+              <span className="font-semibold text-white">Payment Methods (EPS · BDT ৳):</span>
               <span>VISA · Mastercard · AMEX · bKash · Nagad · Rocket · Upay · Internet Banking · COD</span>
             </div>
-            <p>© {new Date().getFullYear()} TheSteps Bangladesh (thesteps.com.bd). All rights reserved.</p>
+            <p>{websiteSettings.footerCopyright}</p>
           </div>
         </div>
       </footer>
 
       {/* Direct Support Floating Button (Desktop) */}
       <a
-        href={`tel:${THESTEPS_CONTACT.phone}`}
-        title={`Call TheSteps Support: ${THESTEPS_CONTACT.phoneHours}`}
+        href={`tel:${websiteSettings.supportPhone}`}
+        title={`Call Support: ${websiteSettings.supportPhoneHours}`}
         className="hidden sm:flex fixed bottom-5 right-5 z-30 items-center gap-2 px-3.5 py-2.5 rounded-full bg-[#1b8a3a] hover:bg-[#15702f] text-white text-xs font-semibold shadow-lg transition-transform hover:scale-105"
       >
         <MessageCircle className="w-4 h-4" />
-        <span>Help · {THESTEPS_CONTACT.phone}</span>
+        <span>Help · {websiteSettings.supportPhone}</span>
       </a>
 
       {/* Compact Mobile Sticky Bottom Bar (well within <=15% viewport height) */}
